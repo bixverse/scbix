@@ -2,7 +2,7 @@
 
 ## Embeddings
 
-From [manifolds-rs](https://gregorlueg.github.io/manifolds-rs/), extra
+From [manifolds-rs](https://bixverse.github.io/manifolds-rs/), extra
 `manifolds`. `scbix.tl.umap` and `scbix.tl.tsne` are these functions. Its docs
 cover the estimators and every keyword argument passed through.
 
@@ -16,7 +16,7 @@ cover the estimators and every keyword argument passed through.
 
 ## NEBULA
 
-From [edge-rs](https://gregorlueg.github.io/edge-rs/), extra `nebula`.
+From [edge-rs](https://bixverse.github.io/edge-rs/), extra `nebula`.
 `scbix.tl.nebula` is this function. edge-rs needs Python 3.11 or later, so on
 3.10 the extra installs nothing.
 
@@ -26,7 +26,7 @@ From [edge-rs](https://gregorlueg.github.io/edge-rs/), extra `nebula`.
 
 ## Sanity and Bonsai
 
-From [bonsai-rs](https://gregorlueg.github.io/bonsai-rs/), extra `bonsai`.
+From [bonsai-rs](https://bixverse.github.io/bonsai-rs/), extra `bonsai`.
 `scbix.tl.sanity` and `scbix.tl.bonsai` are `bonsai_rs.anndata.sanity` and
 `bonsai_rs.anndata.bonsai`. Both leave `adata` untouched and return a result
 carrying cell and gene names.

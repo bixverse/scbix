@@ -1,15 +1,15 @@
-[![Tests](https://github.com/GregorLueg/scbix/actions/workflows/python-test.yml/badge.svg)](https://github.com/GregorLueg/scbix/actions/workflows/python-test.yml)
+[![Tests](https://github.com/bixverse/scbix/actions/workflows/python-test.yml/badge.svg)](https://github.com/bixverse/scbix/actions/workflows/python-test.yml)
 [![PyPI](https://img.shields.io/pypi/v/scbix.svg)](https://pypi.org/project/scbix/)
-[![Docs](https://github.com/GregorLueg/scbix/actions/workflows/python-docs.yml/badge.svg)](https://gregorlueg.github.io/scbix/)
+[![Docs](https://github.com/bixverse/scbix/actions/workflows/python-docs.yml/badge.svg)](https://bixverse.github.io/scbix/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 # scbix
 
 scbix brings Rust implementations of single cell methods to AnnData, in memory
 and scanpy style: doublet detection via scDblFinder, SEACells metacells, UMAP
-and t-SNE from [manifolds-rs](https://github.com/GregorLueg/manifolds-rs),
-NEBULA from [edge-rs](https://github.com/GregorLueg/edge-rs) and Sanity/Bonsai
-from [bonsai-rs](https://github.com/GregorLueg/bonsai-rs), with optional GPU
+and t-SNE from [manifolds-rs](https://github.com/bixverse/manifolds-rs),
+NEBULA from [edge-rs](https://github.com/bixverse/edge-rs) and Sanity/Bonsai
+from [bonsai-rs](https://github.com/bixverse/bonsai-rs), with optional GPU
 acceleration via wgpu.
 
 scbix works on data that fits in memory. For atlas-scale data,
@@ -50,7 +50,7 @@ On Python 3.10 the `nebula` extra installs nothing, since edge-rs needs 3.11.
 From source, with a Rust toolchain:
 
 ```bash
-git clone https://github.com/GregorLueg/scbix && cd scbix
+git clone https://github.com/bixverse/scbix && cd scbix
 uv sync
 uv run maturin develop --release
 ```
@@ -120,9 +120,20 @@ tree.to_newick()  # leaves labelled by obs_names
 
 ## Docs
 
-[gregorlueg.github.io/scbix](https://gregorlueg.github.io/scbix/), with the API
+[bixverse.github.io/scbix](https://bixverse.github.io/scbix/), with the API
 reference and vignettes.
 
 ## Licence
 
 [MIT](LICENSE).
+
+---
+
+<p align="center">
+  <a href="https://github.com/bixverse">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-dark.png">
+      <img alt="Part of bixverse" src="https://raw.githubusercontent.com/bixverse/.github/main/profile/assets/bixverse-light.png" width="240">
+    </picture>
+  </a>
+</p>

@@ -1,8 +1,8 @@
 site_name: scbix
 site_description: Rust implementations of single cell methods for AnnData, scanpy style.
-site_url: https://gregorlueg.github.io/scbix/
-repo_url: https://github.com/GregorLueg/scbix
-repo_name: GregorLueg/scbix
+site_url: https://bixverse.github.io/scbix/
+repo_url: https://github.com/bixverse/scbix
+repo_name: bixverse/scbix
 edit_uri: edit/main/docs/
 copyright: MIT licensed
 
@@ -41,9 +41,9 @@ nav:
   - Vignettes:
       - UMAP and t-SNE: vignettes/embeddings.ipynb
       - Doublets and metacells: vignettes/doublets_metacells.ipynb
-      - NEBULA on AnnData (edge-rs): https://gregorlueg.github.io/edge-rs/vignettes/nebula_anndata/
-      - Sanity and Bonsai (bonsai-rs): https://gregorlueg.github.io/bonsai-rs/guide/
-      - UMAP, PaCMAP and t-SNE (manifolds-rs): https://gregorlueg.github.io/manifolds-rs/vignettes/umap_pacmap/
+      - NEBULA on AnnData (edge-rs): https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/
+      - Sanity and Bonsai (bonsai-rs): https://bixverse.github.io/bonsai-rs/guide/
+      - UMAP, PaCMAP and t-SNE (manifolds-rs): https://bixverse.github.io/manifolds-rs/vignettes/umap_pacmap/
   - API reference:
       - Tools: api/tl.md
 
