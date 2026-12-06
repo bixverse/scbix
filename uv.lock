@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -14,6 +14,23 @@ resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12'",
     "python_full_version >= '3.11' and python_full_version < '3.11.5'",
     "python_full_version < '3.11'",
+]
+
+[[package]]
+name = "ann-search"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "beartype" },
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cc/cb/9d432dd33a089db19de9a050c15e6d010e9b6782f13ff76c26bd3fd24dde/ann_search-0.8.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:bd3e1237844b1b718423f36dfe198ed93880aed244d2bb787484c488c4ff8058", size = 16232666, upload-time = "2026-12-04T10:26:18.68Z" },
+    { url = "https://files.pythonhosted.org/packages/78/e5/c4ca41e26b6fa5ca34e2d0f15813dafd2e3bd2bab57c0df355481281c493/ann_search-0.8.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:c68709db409a30986d6a7b8bbd17cc6ee2aa376b1eae19e2e4d62a5171c19186", size = 15130142, upload-time = "2026-12-04T10:26:20.902Z" },
+    { url = "https://files.pythonhosted.org/packages/77/0a/a9ba1a3891fbcc5efbbe3dd5c75e1d9c0c178c43037bc6db4c6ce39a8215/ann_search-0.8.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:ac6f9f85bb33a50474324ee74696ce5633fc3ab767858531f7f3df332044188a", size = 15908629, upload-time = "2026-12-04T10:26:23.013Z" },
+    { url = "https://files.pythonhosted.org/packages/00/a7/889f22df6e6ccd99a10821aaa15f7d6c5506a4a0b7abeb4ea5f9eacb4e5b/ann_search-0.8.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:dbb75876879f1d7845b9cafac5fe0b88e8023b0c737d6000db4df0f309eb64ec", size = 17209816, upload-time = "2026-12-04T10:26:24.943Z" },
 ]
 
 [[package]]
@@ -4631,12 +4648,16 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "ann-search" },
     { name = "bonsai-rs", extra = ["anndata"] },
     { name = "edge-rs", extra = ["anndata"], marker = "python_full_version >= '3.11'" },
     { name = "manifolds-rs", extra = ["anndata"] },
 ]
 bonsai = [
     { name = "bonsai-rs", extra = ["anndata"] },
+]
+knn = [
+    { name = "ann-search" },
 ]
 manifolds = [
     { name = "manifolds-rs", extra = ["anndata"] },
@@ -4647,6 +4668,7 @@ nebula = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "ann-search" },
     { name = "bonsai-rs", extra = ["anndata"] },
     { name = "edge-rs", extra = ["anndata"], marker = "python_full_version >= '3.11'" },
     { name = "manifolds-rs", extra = ["anndata"] },
@@ -4682,6 +4704,7 @@ vignettes = [
 
 [package.metadata]
 requires-dist = [
+    { name = "ann-search", marker = "extra == 'knn'", specifier = ">=0.8.0" },
     { name = "anndata", specifier = ">=0.10" },
     { name = "beartype", specifier = ">=0.19" },
     { name = "bonsai-rs", extras = ["anndata"], marker = "extra == 'bonsai'", specifier = ">=0.4.0" },
@@ -4689,13 +4712,14 @@ requires-dist = [
     { name = "manifolds-rs", extras = ["anndata"], marker = "extra == 'manifolds'", specifier = ">=0.7.3" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "pandas", specifier = ">=1.5" },
-    { name = "scbix", extras = ["manifolds", "nebula", "bonsai"], marker = "extra == 'all'" },
+    { name = "scbix", extras = ["manifolds", "nebula", "bonsai", "knn"], marker = "extra == 'all'" },
     { name = "scipy", specifier = ">=1.8" },
 ]
-provides-extras = ["all", "bonsai", "manifolds", "nebula"]
+provides-extras = ["all", "bonsai", "knn", "manifolds", "nebula"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "ann-search", specifier = ">=0.8.0" },
     { name = "bonsai-rs", extras = ["anndata"], specifier = ">=0.4.0" },
     { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.2.0" },
     { name = "manifolds-rs", extras = ["anndata"], specifier = ">=0.7.3" },

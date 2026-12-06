@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "scbix"
-description = "Rust implementations of single cell methods for AnnData: UMAP and t-SNE via manifolds-rs, NEBULA via edge-rs, Sanity and Bonsai via bonsai-rs, and scDblFinder and SEACells via Bixverse."
+description = "Rust implementations of single cell methods for AnnData: UMAP and t-SNE via manifolds-rs, NEBULA via edge-rs, Sanity and Bonsai via bonsai-rs, scDblFinder and SEACells via Bixverse, and kNN estimators from ann-search."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [
@@ -36,7 +36,9 @@ manifolds = ["manifolds-rs[anndata]>=0.7.3"]
 nebula = ["edge-rs[anndata]>=0.2.0; python_version >= '3.11'"]
 # `scbix.tl.sanity` / `scbix.tl.bonsai`.
 bonsai = ["bonsai-rs[anndata]>=0.4.0"]
-all = ["scbix[manifolds,nebula,bonsai]"]
+# `scbix.knn`.
+knn = ["ann-search>=0.8.0"]
+all = ["scbix[manifolds,nebula,bonsai,knn]"]
 
 [dependency-groups]
 dev = [
@@ -44,6 +46,7 @@ dev = [
     "pytest>=8",
     "ruff>=0.9",
     "ty>=0.0.1",
+    "ann-search>=0.8.0",
     "manifolds-rs[anndata]>=0.7.3",
     "edge-rs[anndata]>=0.2.0; python_version >= '3.11'",
     "bonsai-rs[anndata]>=0.4.0",

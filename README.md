@@ -24,14 +24,14 @@ Python 3.10 and later:
 
 ```bash
 uv add scbix
-uv add 'scbix[all]'  # include UMAP, t-SNE, NEBULA and Sanity/Bonsai
+uv add 'scbix[all]'  # include UMAP, t-SNE, NEBULA, Sanity/Bonsai and kNN
 ```
 
 or with pip:
 
 ```bash
 pip install scbix
-pip install 'scbix[all]'
+pip install 'scbix[all]'  # include UMAP, t-SNE, NEBULA, Sanity/Bonsai and kNN
 ```
 
 The base install includes NumPy, SciPy, AnnData, and `tl.scdblfinder` and `tl.seacells`.
@@ -42,6 +42,7 @@ The extras pull in the sibling wheels:
 | `manifolds` | `tl.umap`, `tl.tsne` | manifolds-rs |
 | `nebula` | `tl.nebula` | edge-rs, Python 3.11 or later |
 | `bonsai` | `tl.sanity`, `tl.bonsai` | bonsai-rs |
+| `knn` | `knn.HnswIndex`, `knn.IvfIndex`, `knn.PipnnIndex`, `knn.NNDescentIndex`, `knn.ExhaustiveIndex` | ann-search |
 
 Accessing a function without its extra raises an `ImportError` naming the extra.
 On Python 3.10 the `nebula` extra installs nothing, since edge-rs needs 3.11.
@@ -86,6 +87,24 @@ sb.tl.seacells(adata, seacells_params=sb.tl.SeacellsParams(n_sea_cells=500))
 
 Assignments are stored in `adata.obs["seacells"]` and fit diagnostics in
 `adata.uns["seacells"]`. See the [tools documentation](docs/api/tl.md).
+
+`scbix.knn` re-exports the estimators maintained by
+[ann-search](https://github.com/bixverse/ann-search-rs). Pass a dense NumPy
+array to the estimator, or use it as a Scanpy neighbour transformer with a
+dense representation such as PCA.
+
+```python
+import numpy as np
+import scanpy as sc
+import scbix as sb
+
+x = np.random.default_rng(42).normal(size=(100, 8))
+index = sb.knn.PipnnIndex(n_neighbors=10).fit(x)
+distances, indices = index.kneighbors(x[:5])
+
+adata = sc.AnnData(x)
+sc.pp.neighbors(adata, transformer=sb.knn.HnswIndex(n_neighbors=10))
+```
 
 NEBULA, Sanity and Bonsai are the sibling wheels' own AnnData functions. They
 read raw counts from `adata.layers["counts"]`, leave `adata` alone and return a
