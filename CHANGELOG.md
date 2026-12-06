@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Expose ann-search's WGPU estimators and `gpu_available()` via `scbix.knn`.
+
 ## 0.1.2
 
 **Features**

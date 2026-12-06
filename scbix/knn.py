@@ -5,19 +5,29 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ann_search import (
+        CagraGpuIndex,
+        ExhaustiveGpuIndex,
         ExhaustiveIndex,
         HnswIndex,
+        IvfGpuIndex,
         IvfIndex,
         NNDescentIndex,
+        PipnnGpuIndex,
         PipnnIndex,
+        gpu_available,
     )
 
 __all__ = [
+    "CagraGpuIndex",
+    "ExhaustiveGpuIndex",
     "ExhaustiveIndex",
     "HnswIndex",
+    "IvfGpuIndex",
     "IvfIndex",
     "NNDescentIndex",
+    "PipnnGpuIndex",
     "PipnnIndex",
+    "gpu_available",
 ]
 
 
