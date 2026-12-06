@@ -69,16 +69,18 @@ ad.AnnData(
 Every size below is selected from that same stored embedding using
 `--seed 42`; the deterministic permutation makes smaller references nested
 within larger ones. All methods at a given size receive the same sampled
-queries and reference rows.
+queries and reference rows. At 10,000 cells, evaluate every cell as a query;
+from 50,000 cells upward, sample 1,000 queries against the full reference.
 
 ```sh
 mkdir -p benchmarks/results
 for cells in 10000 50000 100000 250000 500000 1000000; do
+  if [ "$cells" -eq 10000 ]; then queries="$cells"; else queries=1000; fi
   for metric in euclidean cosine; do
     for method in pynndescent HnswIndex KmknnIndex IvfIndex PipnnIndex NNDescentIndex; do
       for repeat in 1 2 3; do
         uv run --no-sync python benchmarks/knn.py "$method" --metric "$metric" \
-          --input brain-1.3m-pca.h5ad --cells "$cells" --queries 1000 \
+          --input brain-1.3m-pca.h5ad --cells "$cells" --queries "$queries" \
           --threads 4 --seed 42 \
           >> "benchmarks/results/${cells}-${metric}-${method}.jsonl"
       done
