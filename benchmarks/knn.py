@@ -132,8 +132,6 @@ def run(args: argparse.Namespace, x: NDArray[np.float32]) -> dict[str, Any]:
     graph_seconds = perf_counter() - started
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     distances: Any = adata.obsp["distances"]
-    if hasattr(distances, "get"):
-        distances = distances.get()
     distances = distances.tocsr()
     exact = KNeighborsTransformer(
         n_neighbors=k + 1, metric=args.metric, algorithm="brute", n_jobs=args.threads
