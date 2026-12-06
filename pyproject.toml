@@ -45,6 +45,7 @@ dev = [
     "maturin>=1.15,<2.0",
     "pytest>=8",
     "ruff>=0.9",
+    "click>=8.1",
     "ty>=0.0.1",
     "ann-search>=0.8.0",
     "manifolds-rs[anndata]>=0.7.3",
