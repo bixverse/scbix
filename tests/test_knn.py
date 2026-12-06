@@ -9,6 +9,7 @@ GPU_ESTIMATORS = ("CagraGpuIndex", "ExhaustiveGpuIndex", "IvfGpuIndex", "PipnnGp
 CPU_ESTIMATORS = (
     "HnswIndex",
     "IvfIndex",
+    "KmknnIndex",
     "PipnnIndex",
     "NNDescentIndex",
     "ExhaustiveIndex",
@@ -35,12 +36,37 @@ def test_index_accepts_numpy_embeddings(name: str) -> None:
     assert np.isfinite(distances).all()
     np.testing.assert_array_equal(indices[:, 0], np.arange(3))
 
+@pytest.mark.parametrize("metric", ("euclidean", "cosine", "sqeuclidean"))
+def test_kmknn_matches_exact_search_with_ties(metric: str) -> None:
+    pytest.importorskip("ann_search")
+    embedding = np.random.default_rng(42).normal(size=(128, 16)).astype(np.float32)
+    embedding[1] = embedding[0]
+    queries = embedding[:8]
 
-def test_knn_missing_extra_has_an_install_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    kmknn = sb.knn.KmknnIndex(n_neighbors=5, metric=metric).fit(embedding)
+    exact = sb.knn.ExhaustiveIndex(n_neighbors=5, metric=metric).fit(embedding)
+    distances, indices = kmknn.kneighbors(queries)
+    exact_distances, _ = exact.kneighbors(queries)
+
+    assert distances.shape == indices.shape == (len(queries), 5)
+    assert np.all((0 <= indices) & (indices < len(embedding)))
+    assert np.all(np.diff(distances, axis=1) >= -1e-6)
+    np.testing.assert_allclose(
+        np.sort(distances, axis=1),
+        np.sort(exact_distances, axis=1),
+        rtol=1e-5,
+        atol=1e-6,
+    )
+
+
+@pytest.mark.parametrize("name", ("HnswIndex", "KmknnIndex"))
+def test_knn_missing_extra_has_an_install_hint(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setitem(sys.modules, "ann_search", None)
 
     with pytest.raises(ImportError, match=r"scbix\[knn\]"):
-        _ = sb.knn.HnswIndex
+        _ = getattr(sb.knn, name)
 
 
 @pytest.mark.parametrize("name", (*CPU_ESTIMATORS, *GPU_ESTIMATORS))
