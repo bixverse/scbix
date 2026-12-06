@@ -5,18 +5,27 @@ import pytest
 
 import scbix as sb
 
+CPU_ESTIMATORS = (
+    "HnswIndex",
+    "IvfIndex",
+    "PipnnIndex",
+    "NNDescentIndex",
+    "ExhaustiveIndex",
+)
 
-def test_knn_exports_the_ann_search_estimators() -> None:
+
+@pytest.mark.parametrize("name", CPU_ESTIMATORS)
+def test_knn_exports_the_ann_search_estimators(name: str) -> None:
     ann_search = pytest.importorskip("ann_search")
+    index_type = getattr(sb.knn, name)
+    assert index_type is getattr(ann_search, name)
 
-    for name in (
-        "HnswIndex",
-        "IvfIndex",
-        "PipnnIndex",
-        "NNDescentIndex",
-        "ExhaustiveIndex",
-    ):
-        assert getattr(sb.knn, name) is getattr(ann_search, name)
+    embedding = np.random.default_rng(42).normal(size=(30, 8)).astype(np.float32)
+    index = index_type(n_neighbors=5).fit(embedding)
+    distances, indices = index.kneighbors(embedding[:3])
+    assert distances.shape == indices.shape == (3, 5)
+    assert np.isfinite(distances).all()
+    np.testing.assert_array_equal(indices[:, 0], np.arange(3))
 
 
 def test_knn_missing_extra_has_an_install_hint(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,7 +35,7 @@ def test_knn_missing_extra_has_an_install_hint(monkeypatch: pytest.MonkeyPatch) 
         _ = sb.knn.HnswIndex
 
 
-@pytest.mark.parametrize("name", ("HnswIndex", "PipnnIndex"))
+@pytest.mark.parametrize("name", CPU_ESTIMATORS)
 def test_index_is_a_scanpy_neighbors_transformer(name: str) -> None:
     pytest.importorskip("ann_search")
     sc = pytest.importorskip("scanpy")

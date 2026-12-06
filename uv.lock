@@ -4704,7 +4704,7 @@ vignettes = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ann-search", marker = "extra == 'knn'", specifier = ">=0.7.2" },
+    { name = "ann-search", marker = "extra == 'knn'", specifier = ">=0.8.0" },
     { name = "anndata", specifier = ">=0.10" },
     { name = "beartype", specifier = ">=0.19" },
     { name = "bonsai-rs", extras = ["anndata"], marker = "extra == 'bonsai'", specifier = ">=0.4.0" },
@@ -4719,7 +4719,7 @@ provides-extras = ["all", "bonsai", "knn", "manifolds", "nebula"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "ann-search", specifier = ">=0.7.2" },
+    { name = "ann-search", specifier = ">=0.8.0" },
     { name = "bonsai-rs", extras = ["anndata"], specifier = ">=0.4.0" },
     { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.2.0" },
     { name = "manifolds-rs", extras = ["anndata"], specifier = ">=0.7.3" },

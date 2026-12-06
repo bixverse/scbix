@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+**Features**
+
+- `scbix.knn` lazily exposes the upstream HNSW, IVF, PiPNN, NNDescent and
+  exhaustive estimators for dense NumPy embeddings and Scanpy 1.13.
+  Install them with `scbix[knn]` (ann-search 0.8.0 or later).
+
 ## 0.1.1
 
 **Fixes**
