@@ -14,6 +14,7 @@ From the repository root, install the locked environment with CPython 3.13.
 uv sync --locked --python 3.13 --extra knn --group vignettes
 export OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 NUMBA_NUM_THREADS=4
 uv run --no-sync python benchmarks/knn.py HnswIndex --metric euclidean
+uv run --no-sync ty check benchmarks/knn.py
 ```
 
 With no input file, the script uses Scanpy's raw PBMC 3k dataset. To reproduce
@@ -52,9 +53,7 @@ For WGPU, repeat with `CagraGpuIndex`, `ExhaustiveGpuIndex`, `IvfGpuIndex` and
 `PipnnGpuIndex`. The WGPU wheel needs an adapter available to the process.
 Pass `--device` with its model and, if available, `--gpu-memory` with the AMD
 Linux `mem_info_vram_used` path or the NVIDIA device index for
-`nvidia-smi`. To compare with RAPIDS-singlecell, install it in a separate
-compatible NVIDIA environment and run `rapids-brute`. That option times
-its public graph call and synchronises CUDA afterward.
+`nvidia-smi`.
 
 For a larger dataset, save a dense representation under `obsm["X_pca"]` or
 point `--use-rep` to another key. Set `--cells` to 50,000, 100,000, 250,000,
@@ -84,7 +83,8 @@ depend on small timing differences.
   separately.
 - Peak process RSS includes imports, data preparation and warm-up. Sampled
   device VRAM is device-wide and includes other users of that device.
-  Short allocations between samples can be missed.
+  Short allocations between samples can be missed. If a counter read fails,
+  the runner reports the VRAM peak as unavailable.
 
 Tune approximate methods with `--params`, providing a JSON object of
 ann-search constructor arguments. For example, increase HNSW's
@@ -119,7 +119,7 @@ The exhaustive methods recovered all sampled exact neighbours on both
 datasets. At 50,000 cells, CPU PiPNN and WGPU CAGRA exceeded 99.5% recall
 for both metrics. Default IVF was faster on this host and recovered fewer
 neighbours. The different datasets and single runs limit comparisons
-across cell counts.
+across cell counts. Graph timing includes each backend’s native output degree.
 
 The [measurement records](knn-linux.json) include fit, sampled query and
 warm-up times, process RSS, sampled device VRAM, dependency versions,

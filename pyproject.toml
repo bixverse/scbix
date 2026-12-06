@@ -99,6 +99,8 @@ select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
 known-first-party = ["scbix"]
 
 [tool.ty.src]
+# Match CI. Benchmarks and vignettes use optional development dependencies.
+include = ["scbix"]
 # The executed notebooks are generated from the jupytext sources next to them.
 exclude = ["docs/vignettes/*.ipynb"]
 

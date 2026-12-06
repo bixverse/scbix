@@ -7,7 +7,6 @@ import platform
 import resource
 import subprocess
 import sys
-from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from threading import Event, Thread
@@ -38,7 +37,6 @@ METHODS = (
     "ExhaustiveGpuIndex",
     "IvfGpuIndex",
     "PipnnGpuIndex",
-    "rapids-brute",
 )
 
 
@@ -89,34 +87,20 @@ def estimator(args: argparse.Namespace, k: int) -> Any:
 def run(args: argparse.Namespace, x: NDArray[np.float32]) -> dict[str, Any]:
     """Warm up, time the requested backend and check it against sampled exact kNN."""
     k = args.k
-    rapids = args.method == "rapids-brute"
     wgpu = args.method.endswith("GpuIndex")
     started = perf_counter()
     if wgpu and not sb.knn.gpu_available():
         raise SystemExit("No WGPU adapter")
-    if rapids:
-        rsc = import_module("rapids_singlecell")
-        cupy = import_module("cupy")
 
     def graph(values: NDArray[np.float32]) -> AnnData:
         adata = AnnData(values)
-        if rapids:
-            rsc.pp.neighbors(
-                adata,
-                n_neighbors=k + 1,
-                use="X",
-                algorithm="brute",
-                metric=args.metric,
-            )
-            cupy.cuda.runtime.deviceSynchronize()
-        else:
-            sc.pp.neighbors(
-                adata,  # ty: ignore[invalid-argument-type]
-                n_neighbors=k + 1,  # ty: ignore[unknown-argument]
-                use="X",
-                transformer=estimator(args, k + 1),
-                rng=args.seed,
-            )
+        sc.pp.neighbors(
+            adata,  # ty: ignore[invalid-argument-type]
+            n_neighbors=k + 1,  # ty: ignore[unknown-argument]
+            use="X",
+            transformer=estimator(args, k + 1),
+            rng=args.seed,
+        )
         return adata
 
     graph(x[: min(len(x), max(512, 2 * k + 2))])
@@ -127,23 +111,21 @@ def run(args: argparse.Namespace, x: NDArray[np.float32]) -> dict[str, Any]:
         )
     )
     queries = x[rows]
-    fit_seconds = query_seconds = None
-    if not rapids:
-        index = estimator(args, k + 1)
-        started = perf_counter()
-        index.fit(x)
-        if wgpu:
-            # There is no public WGPU sync call. Read back one query to drain the queue.
-            index.kneighbors(queries[:1])
-        fit_seconds = perf_counter() - started
-        started = perf_counter()
-        if args.method == "pynndescent":
-            index.transform(queries)
-        else:
-            index.kneighbors(queries)
-        # Native WGPU queries return host arrays after GPU readback.
-        query_seconds = perf_counter() - started
-        del index
+    index = estimator(args, k + 1)
+    started = perf_counter()
+    index.fit(x)
+    if wgpu:
+        # There is no public WGPU sync call. Read back one query to drain the queue.
+        index.kneighbors(queries[:1])
+    fit_seconds = perf_counter() - started
+    started = perf_counter()
+    if args.method == "pynndescent":
+        index.transform(queries)
+    else:
+        index.kneighbors(queries)
+    # Native WGPU queries return host arrays after GPU readback.
+    query_seconds = perf_counter() - started
+    del index
 
     started = perf_counter()
     adata = graph(x)
@@ -185,25 +167,28 @@ def run(args: argparse.Namespace, x: NDArray[np.float32]) -> dict[str, Any]:
     }
 
 
-def gpu_memory(source: str) -> int:
-    """Read device-wide VRAM from a Linux sysfs counter or an NVIDIA GPU index."""
-    if source.isdecimal():
-        return (
-            int(
-                subprocess.check_output(
-                    [
-                        "nvidia-smi",
-                        "-i",
-                        source,
-                        "--query-gpu=memory.used",
-                        "--format=csv,noheader,nounits",
-                    ],
-                    text=True,
-                ).strip()
+def gpu_memory(source: str) -> int | None:
+    """Read device-wide VRAM, or return None if the counter is unavailable."""
+    try:
+        if source.isdecimal():
+            return (
+                int(
+                    subprocess.check_output(
+                        [
+                            "nvidia-smi",
+                            "-i",
+                            source,
+                            "--query-gpu=memory.used",
+                            "--format=csv,noheader,nounits",
+                        ],
+                        text=True,
+                    ).strip()
+                )
+                * 1024**2
             )
-            * 1024**2
-        )
-    return int(Path(source).read_text())
+        return int(Path(source).read_text())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def main() -> None:
@@ -239,16 +224,18 @@ def main() -> None:
     with threadpool_limits(limits=args.threads):
         x = embedding(args)
     stop = Event()
-    samples: list[int] = []
+    baseline = gpu_memory(args.gpu_memory) if args.gpu_memory else None
+    peak = baseline
 
-    def sample() -> None:
-        while not stop.wait(0.05):
-            samples.append(gpu_memory(args.gpu_memory))
+    def sample(source: str) -> None:
+        nonlocal peak
+        while peak is not None and not stop.wait(0.05):
+            used = gpu_memory(source)
+            peak = max(peak, used) if used is not None else None
 
     worker = None
-    if args.gpu_memory:
-        samples.append(gpu_memory(args.gpu_memory))
-        worker = Thread(target=sample)
+    if baseline is not None:
+        worker = Thread(target=sample, args=(args.gpu_memory,))
         worker.start()
     try:
         with threadpool_limits(limits=args.threads):
@@ -259,8 +246,6 @@ def main() -> None:
             worker.join()
 
     packages = ["ann-search", "numpy", "scanpy", "scikit-learn", "pynndescent", "scbix"]
-    if args.method == "rapids-brute":
-        packages.append("rapids-singlecell")
     print(
         json.dumps(
             {
@@ -268,8 +253,10 @@ def main() -> None:
                 **results,
                 "dimensions": x.shape[1],
                 "embedding_sha256": hashlib.sha256(memoryview(x)).hexdigest(),
-                "gpu_vram_baseline_mib": samples[0] / 1024**2 if samples else None,
-                "gpu_vram_peak_mib": max(samples) / 1024**2 if samples else None,
+                "gpu_vram_baseline_mib": baseline / 1024**2
+                if baseline is not None
+                else None,
+                "gpu_vram_peak_mib": peak / 1024**2 if peak is not None else None,
                 "python": platform.python_version(),
                 "os": platform.platform(),
                 "cpu": platform.processor(),
