@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Expose ann-search's WGPU estimators and `gpu_available()` via `scbix.knn`.
+- Expose ann-search's exact CPU `KmknnIndex` via `scbix.knn` (ann-search 0.8.0+).
 
 ## 0.1.2
 
