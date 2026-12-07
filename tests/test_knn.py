@@ -49,7 +49,7 @@ def test_kmknn_matches_exact_search_with_ties(metric: str) -> None:
     exact_distances, _ = exact.kneighbors(queries)
 
     assert distances.shape == indices.shape == (len(queries), 5)
-    assert np.all((indices >= 0) & (indices < len(embedding)))
+    assert np.all((0 <= indices) & (indices < len(embedding)))
     assert np.all(np.diff(distances, axis=1) >= -1e-6)
     np.testing.assert_allclose(
         np.sort(distances, axis=1),
