@@ -1,5 +1,6 @@
 """Focused CLI and metric tests for the kNN benchmark runner."""
 
+import json
 from pathlib import Path
 from runpy import run_path
 
@@ -32,6 +33,32 @@ def test_click_help_and_validation() -> None:
     )
     assert conflicting_input.exit_code == 2
     assert "Choose either --input or --synthetic" in conflicting_input.output
+
+
+def test_cli_limits_late_loaded_threadpools() -> None:
+    pytest.importorskip("ann_search")
+    pytest.importorskip("scanpy")
+    result = CliRunner().invoke(
+        main,
+        [
+            "sklearn",
+            "--synthetic",
+            "--cells",
+            "64",
+            "--k",
+            "5",
+            "--queries",
+            "64",
+            "--threads",
+            "1",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    record = json.loads(result.output)
+    assert record["query_count"] == 64
+    threadpools = record["threadpools"]
+    assert threadpools
+    assert all(pool["num_threads"] == 1 for pool in threadpools)
 
 
 def test_exact_neighbors_search_sampled_queries() -> None:
