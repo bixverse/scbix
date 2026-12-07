@@ -36,6 +36,7 @@ def test_index_accepts_numpy_embeddings(name: str) -> None:
     assert np.isfinite(distances).all()
     np.testing.assert_array_equal(indices[:, 0], np.arange(3))
 
+
 @pytest.mark.parametrize("metric", ("euclidean", "cosine", "sqeuclidean"))
 def test_kmknn_matches_exact_search_with_ties(metric: str) -> None:
     pytest.importorskip("ann_search")
@@ -49,7 +50,7 @@ def test_kmknn_matches_exact_search_with_ties(metric: str) -> None:
     exact_distances, _ = exact.kneighbors(queries)
 
     assert distances.shape == indices.shape == (len(queries), 5)
-    assert np.all((0 <= indices) & (indices < len(embedding)))
+    assert np.all((indices >= 0) & (indices < len(embedding)))
     assert np.all(np.diff(distances, axis=1) >= -1e-6)
     np.testing.assert_allclose(
         np.sort(distances, axis=1),
