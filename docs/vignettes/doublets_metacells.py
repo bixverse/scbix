@@ -130,9 +130,9 @@ metacells
 # The other tools in `scbix.tl` come from sibling packages, and their vignettes
 # live there:
 #
-# - [NEBULA on AnnData](https://gregorlueg.github.io/edge-rs/vignettes/nebula_anndata/)
+# - [NEBULA on AnnData](https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/)
 #   (edge-rs) for `sb.tl.nebula`.
-# - [The bonsai-rs guide](https://gregorlueg.github.io/bonsai-rs/guide/) for
+# - [The bonsai-rs guide](https://bixverse.github.io/bonsai-rs/guide/) for
 #   `sb.tl.sanity` and `sb.tl.bonsai`.
-# - [The manifolds-rs vignettes](https://gregorlueg.github.io/manifolds-rs/) for
+# - [The manifolds-rs vignettes](https://bixverse.github.io/manifolds-rs/) for
 #   the estimators behind `sb.tl.umap` and `sb.tl.tsne`.
