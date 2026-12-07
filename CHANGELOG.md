@@ -1,7 +1,15 @@
 # Changelog
 
-## 0.1.2
+## 0.1.3
 
+**Features**
+
+- `scbix.knn` lazily exposes the upstream exact CPU `KmknnIndex` via
+  `scbix.knn` (ann-search 0.8.0+).
+- `scbix.knn` exposes ann-search's WGPU estimators and `gpu_available()`
+  (ann-search 0.8.0+).
+
+## 0.1.2
 **Features**
 
 - `scbix.knn` lazily exposes the upstream HNSW, IVF, PiPNN, NNDescent and

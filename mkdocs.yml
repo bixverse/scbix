@@ -48,6 +48,7 @@ nav:
       - UMAP, PaCMAP and t-SNE (manifolds-rs): https://bixverse.github.io/manifolds-rs/vignettes/umap_pacmap/
   - API reference:
       - Tools: api/tl.md
+      - Nearest neighbours: api/knn.md
 
 markdown_extensions:
   - admonition
