@@ -7,7 +7,6 @@ import platform
 import resource
 import subprocess
 import sys
-from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from threading import Event, Thread
@@ -453,8 +452,6 @@ def main(
         worker = Thread(target=sample, args=(gpu_memory_source,))
         worker.start()
     try:
-        import_module("scanpy")
-        import_module("sklearn.neighbors")
         with threadpool_limits(limits=threads):
             results = run(args, x)
             threadpools = threadpool_info()
