@@ -26,8 +26,8 @@ classifiers = [
 ]
 
 [project.urls]
-Documentation = "https://gregorlueg.github.io/scbix/"
-Repository = "https://github.com/GregorLueg/scbix"
+Documentation = "https://bixverse.github.io/scbix/"
+Repository = "https://github.com/bixverse/scbix"
 
 [project.optional-dependencies]
 # `scbix.tl.umap` / `scbix.tl.tsne`.
