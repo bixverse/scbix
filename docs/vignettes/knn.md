@@ -21,7 +21,7 @@ uv run --no-sync pytest tests/test_benchmark_knn.py benchmarks/test_knn_vram.py
 ## Data and scale
 
 With no input, the script uses Scanpy's raw PBMC 3k dataset. The existing
-10k and 50k results use PBMC 10k v3 and PBMC 68k, respectively; those
+10k and 50k real-data results use PBMC 10k v3 and PBMC 68k, respectively; those
 independently processed datasets remain useful biological examples but are
 not a nested scaling comparison.
 
@@ -70,12 +70,12 @@ Every size below is selected from that same stored embedding using
 `--seed 42`; the deterministic permutation makes smaller references nested
 within larger ones. All methods at a given size receive the same sampled
 queries and reference rows. At 10,000 cells, evaluate every cell as a query;
-from 50,000 cells upward, sample 1,000 queries against the full reference.
+from 50,000 cells upward, sample 512 queries against the full reference.
 
 ```sh
 mkdir -p benchmarks/results
 for cells in 10000 50000 100000 250000 500000 1000000; do
-  if [ "$cells" -eq 10000 ]; then queries="$cells"; else queries=1000; fi
+  if [ "$cells" -eq 10000 ]; then queries="$cells"; else queries=512; fi
   for metric in euclidean cosine; do
     for method in pynndescent HnswIndex KmknnIndex IvfIndex PipnnIndex NNDescentIndex; do
       for repeat in 1 2 3; do
@@ -94,7 +94,7 @@ For WGPU, use `CagraGpuIndex`, `ExhaustiveGpuIndex`, `IvfGpuIndex` or
 baselines (`sklearn` and `ExhaustiveIndex`) are useful at smaller sizes;
 exclude sizes that exceed available time or memory. Sampled exact ground truth
 is still computed against the complete selected reference for every method.
-At 1,000,000 cells the default exact evaluation is 1,000 queries, not an
+At 1,000,000 cells the default exact evaluation is 512 queries, not an
 all-cell exact graph. Use `--queries` to set the evaluation count.
 
 `--input` expects an H5AD with a dense embedding in `obsm`; `--use-rep`
@@ -148,7 +148,7 @@ sample; every estimator at a given size uses those same query cells.
 No 100k–1M run was executed for this change. Do not compare future AMD,
 NVIDIA or Apple Silicon timings as equivalent hardware results.
 
-## Linux measurements
+## Linux measurements (real data)
 
 The table below preserves earlier single-run measurements on Linux 7.0.0-44
 (x86-64), AMD Ryzen AI 7 450 and Radeon 860M. Python 3.13.17, Scanpy 1.13.0,
@@ -156,7 +156,7 @@ ann-search 0.8.0, scikit-learn 1.9.1 and PyNNDescent 0.7.0; 30 PCs, four
 threads, seed 42, 512 sampled queries and default search settings. The 10k
 and 50k values came from different PBMC datasets, not nested subsets.
 
-Entries show graph time in seconds / the original recall@15 in percent.
+Entries show graph time in seconds / recall@15 in percent.
 These records predate tie-aware recall and distance-ratio calculation.
 
 | Backend | 10k Euclidean | 10k cosine | 50k Euclidean | 50k cosine |
@@ -187,6 +187,75 @@ and PyNNDescent transformers stored 17 edges per row. ann-search
 transformers stored 16, with some approximate searches omitting self.
 Recall used the same 15 non-self neighbour target throughout.
 
+## Synthetic benchmarks (2026-12-07)
+
+These results use the constrained protocol: one benchmark process at a time,
+4-thread limit, 4 GiB `RLIMIT_AS`, 300 s timeout, 512 exact queries per
+method, synthetic Gaussian embeddings (30 PCs, seed 42). Exhaustive CPU and
+GPU methods (`sklearn`, `ExhaustiveIndex`, `ExhaustiveGpuIndex`) run only at
+10k; they are intentionally omitted at 50k and 100k to avoid OOM and long
+full-graph searches. `KmknnIndex` is included at all sizes. GPU methods
+require an AMD Radeon 860M; CPU runs were recorded even when GPU was
+available. All 60 policy-compliant runs succeeded.
+
+Hardware: Linux 7.0.0-44 (x86-64), AMD Ryzen AI 7 450 and Radeon 860M.
+Python 3.13.17, Scanpy 1.13.0, ann-search 0.8.0, scikit-learn 1.9.1,
+PyNNDescent 0.7.0. Threads: 4, seed 42, 512 sampled queries, 30 PCs,
+default search settings.
+
+Graph time in seconds / recall@15 in percent. Distance-ratio mean/median are
+computed with tie-aware recall (see *Metrics and measurement*).
+
+| Backend | 10k Euclidean | 10k cosine | 50k Euclidean | 50k cosine | 100k Euclidean | 100k cosine |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scanpy / PyNNDescent | 0.539 / 88.72 | 0.276 / 86.86 | 0.658 / 78.36 | 0.859 / 74.36 | 1.116 / 73.16 | 1.320 / 66.68 |
+| HNSW | 0.289 / 98.09 | 0.310 / 99.84 | 2.075 / 95.43 | 3.022 / 99.39 | 5.598 / 93.54 | 9.217 / 99.30 |
+| KmknnIndex | 0.105 / 100.00 | 0.100 / 100.00 | 1.052 / 100.00 | 1.082 / 100.00 | 3.717 / 100.00 | 3.961 / 100.00 |
+| IVF | 0.054 / 56.24 | 0.057 / 62.14 | 0.242 / 58.46 | 0.288 / 63.05 | 0.692 / 58.22 | 0.699 / 63.71 |
+| PiPNN | 0.125 / 99.52 | 0.112 / 99.64 | 0.791 / 97.15 | 0.670 / 97.29 | 1.657 / 94.66 | 1.616 / 95.44 |
+| NNDescent | 0.103 / 97.29 | 0.089 / 91.98 | 0.582 / 94.00 | 0.558 / 84.47 | 1.380 / 91.47 | 1.340 / 80.86 |
+| WGPU CAGRA | 0.144 / 99.62 | 0.145 / 99.93 | 0.816 / 98.70 | 0.781 / 99.35 | 1.724 / 97.84 | 1.668 / 98.78 |
+| WGPU IVF | 0.042 / 57.43 | 0.043 / 62.54 | 0.222 / 58.93 | 0.256 / 63.06 | 0.490 / 58.85 | 0.528 / 63.71 |
+| WGPU PiPNN | 0.122 / 97.08 | 0.113 / 97.77 | 0.703 / 91.35 | 0.656 / 91.35 | 1.501 / 86.51 | 1.355 / 87.47 |
+
+Exhaustive baselines (10k only):
+
+| Backend | 10k Euclidean | 10k cosine |
+| --- | ---: | ---: |
+| scikit-learn exact | 0.089 / 100.00 | 0.330 / 100.00 |
+| ann-search ExhaustiveIndex | 0.113 / 100.00 | 0.203 / 100.00 |
+| WGPU ExhaustiveGpuIndex | 0.058 / 100.00 | 0.057 / 100.00 |
+
+Notes:
+
+- `KmknnIndex` achieves exact recall at all synthetic sizes by design.
+- `PyNNDescent` recall drops with size on synthetic data; this is expected
+  for its default parameters and differs from the real PBMC runs where it
+  exceeded 96% at 50k.
+- IVF recall stays around 56–63% at default `nprobe`; increase `nprobe` via
+  `--params` for higher accuracy.
+- GPU VRAM peaked at ~2.0 GiB for IVF at 100k; CAGRA and PiPNN stayed
+  near 1.7 GiB.
+- Peak RSS stayed under 1.2 GiB for CPU methods; GPU methods add
+  ~400–600 MiB host overhead.
+
+The full machine-readable records (fit, query, graph, RSS, VRAM, distance
+ratios, embedding hashes) are in `benchmarks/results/knn-new.jsonl`.
+
+### Hardware limitations and missing real-data cases
+
+- The 10k/50k real-data results above use different PBMC donors (not nested
+  subsets). No common 10k/50k/100k nested reference exists in this repo.
+- The 1.3M neuron PCA embedding (`brain-1.3m-pca.h5ad`) was not prepared;
+  synthetic data was used instead for the 100k scale point.
+- Four real-data `KmknnIndex` cases (10k euclidean, 10k cosine, 50k euclidean,
+  50k cosine on the original PBMC embeddings) could not be run because the
+  `pbmc10k-pca.h5ad` and `pbmc68k-pca.h5ad` files are not present. Downloading
+  the raw 10x datasets is out of scope for this benchmark update.
+- No 250k/500k/1M runs were attempted; the 4 GiB cap and 300 s timeout
+  exclude exhaustive methods and would require a larger synthetic or
+  real embedding.
+
 ## Scanpy V2 preview
 
 In [Scanpy PR #4578][preview], `search` builds distances and `refine` builds
@@ -202,5 +271,4 @@ The examples on this site use the Scanpy 1.13 transformer interface.
 [pbmc10k]: https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_10k_v3/pbmc_10k_v3_filtered_feature_bc_matrix.h5
 [pbmc68k]: https://cf.10xgenomics.com/samples/cell-exp/1.1.0/fresh_68k_pbmc_donor_a/fresh_68k_pbmc_donor_a_filtered_gene_bc_matrices.tar.gz
 [preview]: https://github.com/scverse/scanpy/pull/4578
-
 [brain13]: https://www.10xgenomics.com/datasets/1-3-million-brain-cells-from-e-18-mice-2-standard-1-2-0
