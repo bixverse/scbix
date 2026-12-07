@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
-- Expose ann-search's WGPU estimators and `gpu_available()` via `scbix.knn`.
-- Expose ann-search's exact CPU `KmknnIndex` via `scbix.knn` (ann-search 0.8.0+).
+**Features**
+
+- `scbix.knn` lazily exposes the upstream exact CPU `KmknnIndex` via
+  `scbix.knn` (ann-search 0.8.0+).
+- `scbix.knn` exposes ann-search's WGPU estimators and `gpu_available()`
+  (ann-search 0.13.2+).
+
+**Documentation**
+
+- Nearest-neighbour benchmarks vignette documents distance-ratio and
+  tie-aware recall metrics; Click CLI with full parameter set.
+- External method links updated to bixverse.github.io.
 
 ## 0.1.2
 
