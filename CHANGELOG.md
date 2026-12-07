@@ -9,14 +9,7 @@
 - `scbix.knn` exposes ann-search's WGPU estimators and `gpu_available()`
   (ann-search 0.8.0+).
 
-**Documentation**
-
-- Nearest-neighbour benchmarks vignette documents distance-ratio and
-  tie-aware recall metrics; Click CLI with full parameter set.
-- External method links updated to bixverse.github.io.
-
 ## 0.1.2
-
 **Features**
 
 - `scbix.knn` lazily exposes the upstream HNSW, IVF, PiPNN, NNDescent and
