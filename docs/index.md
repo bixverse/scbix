@@ -48,8 +48,9 @@ sc.pl.umap(adata, color="louvain")
 ```
 
 See the vignettes on [embeddings](vignettes/embeddings.ipynb),
-[doublet detection](vignettes/scdblfinder.ipynb) and
-[metacell construction](vignettes/seacells.ipynb). The
+[doublet detection](vignettes/scdblfinder.ipynb),
+[metacell construction](vignettes/seacells.ipynb) and
+[NEBULA differential expression](vignettes/nebula.ipynb). The other
 re-exported tools have theirs upstream:
 [NEBULA](https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/),
 [Sanity and Bonsai](https://bixverse.github.io/bonsai-rs/guide/) and
