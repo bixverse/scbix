@@ -43,6 +43,7 @@ nav:
   - Vignettes:
       - UMAP and t-SNE: vignettes/embeddings.ipynb
       - Doublets and metacells: vignettes/doublets_metacells.ipynb
+      - Nearest-neighbour benchmarks: vignettes/knn.md
       - NEBULA on AnnData (edge-rs): https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/
       - Sanity and Bonsai (bonsai-rs): https://bixverse.github.io/bonsai-rs/guide/
       - UMAP, PaCMAP and t-SNE (manifolds-rs): https://bixverse.github.io/manifolds-rs/vignettes/umap_pacmap/
