@@ -81,7 +81,10 @@ def _hotspot_graph(adata: AnnData, neighbors_key: str) -> tuple[np.ndarray, np.n
     dist = sparse.csr_matrix(adata.obsp[info["distances_key"]])
     k = np.diff(dist.indptr)
     if k[0] == 0 or np.any(k != k[0]):
-        raise ValueError("every cell needs the same number of neighbours, at least one")
+        raise ValueError(
+            "every cell needs the same number of neighbours, at least one; "
+            "rerun sc.pp.neighbors after subsetting cells"
+        )
     values = dist.data.reshape(-1, k[0])
     order = np.argsort(values, axis=1, kind="stable")
     idx = np.take_along_axis(dist.indices.reshape(-1, k[0]), order, axis=1)
@@ -169,6 +172,14 @@ def hotspot_autocor(
     return target if copy else None
 
 
+def _check_unique_genes(adata: AnnData) -> None:
+    """Reject duplicated gene names, which make name lookups ambiguous."""
+    if not adata.var_names.is_unique:
+        raise ValueError(
+            "var_names must be unique; run adata.var_names_make_unique() first"
+        )
+
+
 def _autocor_settings(adata: AnnData, key_added: str) -> dict[str, Any]:
     """The settings ``hotspot_autocor`` stored under ``key_added``."""
     entry = adata.uns.get(key_added)
@@ -223,6 +234,7 @@ def hotspot_gene_cor(
         hotspot_params = HotspotParams(
             **{f.name: settings[f.name] for f in fields(HotspotParams)}
         )
+    _check_unique_genes(adata)
     names = np.asarray(genes, dtype=str)
     positions = adata.var_names.get_indexer(names)
     if names.size == 0 or len(set(names)) != names.size or np.any(positions < 0):
@@ -290,6 +302,7 @@ def hotspot_modules(
         raise ValueError(
             f"no gene correlations under uns[{key_added!r}]; run hotspot_gene_cor first"
         )
+    _check_unique_genes(adata)
     gene_cor = entry["gene_cor"]
     z = np.ascontiguousarray(gene_cor["z"], dtype=np.float64)
     labels = _scbix.hotspot_modules(z, float(fdr_threshold), min_size)

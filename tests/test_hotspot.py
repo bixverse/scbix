@@ -109,7 +109,9 @@ def test_autocor_rejects_ragged_graph(hotspot_adata):
     dist[0, dist.rows[0][0]] = 0
     hotspot_adata.obsp["distances"] = dist.tocsr()
 
-    with pytest.raises(ValueError, match="same number of neighbours"):
+    with pytest.raises(
+        ValueError, match=r"same number of neighbours.*sc\.pp\.neighbors"
+    ):
         sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
 
 
@@ -254,4 +256,20 @@ def test_modules_rejects_genes_dropped_after_gene_cor(hotspot_adata):
     a = _with_gene_cor(hotspot_adata)[:, 3:].copy()
 
     with pytest.raises(ValueError, match="hotspot_gene_cor"):
+        sb.tl.hotspot_modules(a, min_size=3)
+
+
+def test_gene_cor_rejects_duplicated_var_names(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    hotspot_adata.var_names = ["g0", *hotspot_adata.var_names[1:-1], "g0"]
+
+    with pytest.raises(ValueError, match="var_names_make_unique"):
+        sb.tl.hotspot_gene_cor(hotspot_adata, genes=["g1"], verbose=False)
+
+
+def test_modules_rejects_duplicated_var_names(hotspot_adata):
+    a = _with_gene_cor(hotspot_adata)
+    a.var_names = ["g49", *a.var_names[1:]]
+
+    with pytest.raises(ValueError, match="var_names_make_unique"):
         sb.tl.hotspot_modules(a, min_size=3)
