@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any, Literal
@@ -167,9 +168,25 @@ def hotspot_autocor(
         column[order] = np.asarray(result[name], dtype=np.float64)
         target.var[f"{key_added}{suffix}"] = column
     target.uns[key_added] = {
-        "params": {**params, "layer": layer, "neighbors_key": neighbors_key}
+        "params": {**params, "layer": layer, "neighbors_key": neighbors_key},
+        "cells": _cell_set(adata),
     }
     return target if copy else None
+
+
+def _cell_set(adata: AnnData) -> str:
+    """Order-free fingerprint of the cells: Hotspot ignores cell order."""
+    names = "\0".join(sorted(map(str, adata.obs_names)))
+    return hashlib.sha256(names.encode()).hexdigest()
+
+
+def _check_cells(adata: AnnData, entry: dict[str, Any], key_added: str) -> None:
+    """Reject results computed on a different set of cells."""
+    if entry.get("cells") != _cell_set(adata):
+        raise ValueError(
+            f"cells changed since the Hotspot run under uns[{key_added!r}]; "
+            "rerun hotspot_autocor"
+        )
 
 
 def _check_unique_genes(adata: AnnData) -> None:
@@ -187,6 +204,7 @@ def _autocor_settings(adata: AnnData, key_added: str) -> dict[str, Any]:
         raise ValueError(
             f"no Hotspot run under uns[{key_added!r}]; run hotspot_autocor first"
         )
+    _check_cells(adata, entry, key_added)
     return entry["params"]
 
 
@@ -224,9 +242,9 @@ def hotspot_gene_cor(
         ``uns[key_added]["gene_cor_params"]``.
 
     Raises:
-        ValueError: If ``hotspot_autocor`` has not run under ``key_added``, or
-            ``genes`` is empty, has duplicates or names absent from
-            ``var_names``.
+        ValueError: If ``hotspot_autocor`` has not run under ``key_added`` or
+            ran on other cells, ``var_names`` are not unique, or ``genes`` is
+            empty, has duplicates or names absent from ``var_names``.
     """
     _check_target(adata, key_added, copy)
     settings = _autocor_settings(adata, key_added)
@@ -290,6 +308,7 @@ def hotspot_modules(
 
     Raises:
         ValueError: If ``hotspot_gene_cor`` has not run under ``key_added``,
+            the cells or genes changed since, ``var_names`` are not unique,
             ``fdr_threshold`` is outside (0, 1] or ``min_size`` is below one.
     """
     _check_target(adata, key_added, copy)
@@ -302,6 +321,7 @@ def hotspot_modules(
         raise ValueError(
             f"no gene correlations under uns[{key_added!r}]; run hotspot_gene_cor first"
         )
+    _check_cells(adata, entry, key_added)
     _check_unique_genes(adata)
     gene_cor = entry["gene_cor"]
     z = np.ascontiguousarray(gene_cor["z"], dtype=np.float64)

@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 
+import manifolds_rs as mf
 import numpy as np
 import pytest
 from scipy import sparse
@@ -273,3 +274,42 @@ def test_modules_rejects_duplicated_var_names(hotspot_adata):
 
     with pytest.raises(ValueError, match="var_names_make_unique"):
         sb.tl.hotspot_modules(a, min_size=3)
+
+
+def _drop_cell_and_rebuild_graph(a):
+    a = a[1:].copy()
+    ind, dist = mf.knn_graph(a.obsm["X_pca"], k=14, seed=7)
+    a.obsp["distances"] = sparse.csr_matrix(
+        (dist.ravel(), ind.ravel(), np.arange(0, ind.size + 1, ind.shape[1])),
+        shape=(a.n_obs, a.n_obs),
+    )
+    return a
+
+
+def test_gene_cor_rejects_changed_cells(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    a = _drop_cell_and_rebuild_graph(hotspot_adata)
+
+    with pytest.raises(ValueError, match="cells changed"):
+        sb.tl.hotspot_gene_cor(a, genes=_STRUCTURED, verbose=False)
+
+
+def test_modules_rejects_changed_cells(hotspot_adata):
+    a = _drop_cell_and_rebuild_graph(_with_gene_cor(hotspot_adata))
+
+    with pytest.raises(ValueError, match="cells changed"):
+        sb.tl.hotspot_modules(a, min_size=3)
+
+
+def test_reordered_cells_give_the_same_results(hotspot_adata):
+    ref = _with_gene_cor(hotspot_adata.copy())
+    perm = np.random.default_rng(5).permutation(hotspot_adata.n_obs)
+    a = _with_gene_cor(hotspot_adata[perm].copy())
+
+    np.testing.assert_allclose(a.var["hotspot_z"], ref.var["hotspot_z"], rtol=1e-4)
+    np.testing.assert_allclose(
+        a.uns["hotspot"]["gene_cor"]["z"],
+        ref.uns["hotspot"]["gene_cor"]["z"],
+        rtol=1e-4,
+    )
+    sb.tl.hotspot_modules(a, min_size=3)
