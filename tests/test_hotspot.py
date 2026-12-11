@@ -144,3 +144,59 @@ def test_autocor_matches_bixverse_wheel(hotspot_adata):
     var = hotspot_adata.var.iloc[order]
     np.testing.assert_allclose(var["hotspot_z"], expected["z_score"], rtol=1e-5)
     np.testing.assert_allclose(var["hotspot_c"], expected["gearys_c"], rtol=1e-5)
+
+
+_STRUCTURED = [f"g{i}" for i in range(5)]
+_NOISE = [f"g{i}" for i in range(20, 25)]
+
+
+def test_gene_cor_writes_uns(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED + _NOISE, verbose=False)
+
+    res = hotspot_adata.uns["hotspot"]["gene_cor"]
+    z = res["z"]
+    assert list(res["genes"]) == _STRUCTURED + _NOISE
+    assert z.shape == res["cor"].shape == (10, 10)
+    np.testing.assert_allclose(z, z.T, atol=1e-6)
+    assert z[:5, :5][~np.eye(5, dtype=bool)].mean() > z[5:, 5:].mean()
+    assert "gene_cor_params" in hotspot_adata.uns["hotspot"]
+
+
+def test_gene_cor_requires_autocor(hotspot_adata):
+    with pytest.raises(ValueError, match="hotspot_autocor"):
+        sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+
+
+@pytest.mark.parametrize("genes", [["g0", "missing"], ["g0", "g0"]])
+def test_gene_cor_rejects_unknown_or_duplicate_genes(hotspot_adata, genes):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+    with pytest.raises(ValueError, match="genes"):
+        sb.tl.hotspot_gene_cor(hotspot_adata, genes=genes, verbose=False)
+
+
+def test_gene_cor_matches_bixverse_wheel(hotspot_adata):
+    bv = pytest.importorskip("bixverse")
+    genes = _NOISE[:2] + _STRUCTURED
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    sb.tl.hotspot_gene_cor(hotspot_adata, genes=genes, verbose=False)
+    counts = hotspot_adata.layers["counts"]
+    idx, dist = _graph(hotspot_adata)
+
+    expected = bv._bixverse.mc_hotspot_gene_cor(
+        counts.data.astype(np.float32),
+        counts.indices.astype(np.uint32),
+        counts.indptr.astype(np.int64),
+        counts.shape,
+        hotspot_adata.obsm["X_pca"],
+        idx,
+        dist,
+        HotspotParams().to_rust(),
+        np.arange(counts.shape[0], dtype=np.uint32),
+        hotspot_adata.var_names.get_indexer(genes).astype(np.uint32),
+        verbose=0,
+    )
+
+    got = hotspot_adata.uns["hotspot"]["gene_cor"]["z"]
+    np.testing.assert_allclose(got, expected["z"], rtol=1e-5)

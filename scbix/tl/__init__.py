@@ -11,7 +11,7 @@ from beartype import beartype
 
 from ._doublets import KnnParams, ScdblfinderParams, scdblfinder
 from ._external import EXTERNAL, lazy
-from ._hotspot import HotspotParams, hotspot_autocor
+from ._hotspot import HotspotParams, hotspot_autocor, hotspot_gene_cor
 from ._seacells import SeacellsParams, seacells
 
 __all__ = [
@@ -21,6 +21,7 @@ __all__ = [
     "SeacellsParams",
     "bonsai",
     "hotspot_autocor",
+    "hotspot_gene_cor",
     "nebula",
     "sanity",
     "scdblfinder",

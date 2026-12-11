@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, fields
 from typing import Any, Literal
 
 import numpy as np
@@ -163,5 +164,85 @@ def hotspot_autocor(
         target.var[f"{key_added}{suffix}"] = column
     target.uns[key_added] = {
         "params": {**params, "layer": layer, "neighbors_key": neighbors_key}
+    }
+    return target if copy else None
+
+
+def _autocor_settings(adata: AnnData, key_added: str) -> dict[str, Any]:
+    """The settings ``hotspot_autocor`` stored under ``key_added``."""
+    entry = adata.uns.get(key_added)
+    if not isinstance(entry, dict) or "params" not in entry:
+        raise ValueError(
+            f"no Hotspot run under uns[{key_added!r}]; run hotspot_autocor first"
+        )
+    return entry["params"]
+
+
+@beartype
+def hotspot_gene_cor(
+    adata: AnnData,
+    *,
+    genes: Sequence[str],
+    hotspot_params: HotspotParams | None = None,
+    key_added: str = "hotspot",
+    copy: bool = False,
+    verbose: bool = True,
+) -> AnnData | None:
+    """Pairwise local correlations between the chosen genes (Hotspot).
+
+    Runs on the counts and neighbour graph ``hotspot_autocor`` used. Memory
+    grows with the square of ``len(genes)``: pick the autocorrelated genes,
+    for example by ``var[f"{key_added}_fdr"]``, rather than the whole
+    transcriptome.
+
+    Args:
+        adata: AnnData annotated by ``hotspot_autocor`` under ``key_added``.
+        genes: Gene names to correlate; sets the matrix order.
+        hotspot_params: Model and graph settings. ``None`` reuses those of
+            ``hotspot_autocor``.
+        key_added: The ``hotspot_autocor`` key; results go under
+            ``uns[key_added]``.
+        copy: Return an annotated copy instead of mutating ``adata``.
+        verbose: Print progress.
+
+    Returns:
+        The annotated copy when ``copy=True``, otherwise ``None``. Writes
+        ``uns[key_added]["gene_cor"]`` with ``genes``, the Z-scores ``z`` and
+        correlations ``cor`` (``(genes, genes)``), and the run settings to
+        ``uns[key_added]["gene_cor_params"]``.
+
+    Raises:
+        ValueError: If ``hotspot_autocor`` has not run under ``key_added``, or
+            ``genes`` is empty, has duplicates or names absent from
+            ``var_names``.
+    """
+    _check_target(adata, key_added, copy)
+    settings = _autocor_settings(adata, key_added)
+    if hotspot_params is None:
+        hotspot_params = HotspotParams(
+            **{f.name: settings[f.name] for f in fields(HotspotParams)}
+        )
+    names = np.asarray(genes, dtype=str)
+    positions = adata.var_names.get_indexer(names)
+    if names.size == 0 or len(set(names)) != names.size or np.any(positions < 0):
+        raise ValueError("genes must be unique names from var_names, at least one")
+
+    params = hotspot_params.to_rust()
+    layer, neighbors_key = settings["layer"], settings["neighbors_key"]
+    args = _kernel_args(adata, layer, neighbors_key)
+    result = _scbix.hotspot_gene_cor(
+        *args, params, positions.astype(np.uint32), int(verbose)
+    )
+
+    target = adata.copy() if copy else adata
+    target.uns[key_added]["gene_cor"] = {
+        "genes": names,
+        "z": result["z"],
+        "cor": result["cor"],
+    }
+    target.uns[key_added]["gene_cor_params"] = {
+        **params,
+        "layer": layer,
+        "neighbors_key": neighbors_key,
     }
     return target if copy else None
