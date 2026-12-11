@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 
+import anndata as ad
 import manifolds_rs as mf
 import numpy as np
 import pytest
@@ -313,3 +314,50 @@ def test_reordered_cells_give_the_same_results(hotspot_adata):
         rtol=1e-4,
     )
     sb.tl.hotspot_modules(a, min_size=3)
+
+
+# Correctness without the bixverse wheel: null calibration and signal tied to
+# the graph.
+
+
+def test_autocor_is_calibrated_on_noise(hotspot_adata):
+    rng = np.random.default_rng(8)
+    noise = rng.poisson(2.0, size=hotspot_adata.shape)
+    hotspot_adata.layers["counts"] = sparse.csr_matrix(noise, dtype=np.int32)
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+    z = hotspot_adata.var["hotspot_z"]
+    assert abs(z.mean()) < 0.5
+    assert 0.5 < z.std() < 1.5
+    assert (hotspot_adata.var["hotspot_fdr"] < 0.05).sum() <= 1
+
+
+def test_autocor_signal_needs_the_graph(hotspot_adata):
+    perm = np.random.default_rng(9).permutation(hotspot_adata.n_obs)
+    counts = hotspot_adata.layers["counts"]
+    hotspot_adata.layers["counts"] = counts[perm]
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+    assert (hotspot_adata.var.loc[_STRUCTURED, "hotspot_z"] < 3).all()
+
+
+def test_workflow_on_scanpy_neighbors(hotspot_adata):
+    sc = pytest.importorskip("scanpy")
+    a = ad.AnnData(
+        hotspot_adata.layers["counts"].astype(np.float32),
+        layers={"counts": hotspot_adata.layers["counts"]},
+    )
+    a.var_names = hotspot_adata.var_names
+    sc.pp.normalize_total(a)
+    sc.pp.log1p(a)
+    sc.pp.pca(a, n_comps=10)
+    sc.pp.neighbors(a, n_neighbors=15)
+
+    sb.tl.hotspot_autocor(a, verbose=False)
+    top = a.var["hotspot_z"].nlargest(5).index.tolist()
+    sb.tl.hotspot_gene_cor(a, genes=top + _NOISE, verbose=False)
+    sb.tl.hotspot_modules(a, min_size=3)
+
+    assert set(top) == set(_STRUCTURED)
+    assert a.var.loc[_STRUCTURED, "hotspot_module"].nunique() == 1
+    assert a.var.loc[_STRUCTURED, "hotspot_module"].notna().all()
