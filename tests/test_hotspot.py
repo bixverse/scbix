@@ -99,8 +99,9 @@ def test_autocor_copy(hotspot_adata):
 def test_autocor_rejects_non_integer_counts(hotspot_adata):
     hotspot_adata.layers["counts"] = hotspot_adata.layers["counts"] * 0.5
 
-    with pytest.raises(ValueError, match="integer"):
+    with pytest.raises(ValueError, match="integer") as err:
         sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    assert "scDblFinder" not in str(err.value)
 
 
 def test_autocor_rejects_ragged_graph(hotspot_adata):
