@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, fields
 from typing import Any, Literal
 
 import numpy as np
+import pandas as pd
 from anndata import AnnData
 from beartype import beartype
 from scipy import sparse
@@ -244,5 +245,63 @@ def hotspot_gene_cor(
         **params,
         "layer": layer,
         "neighbors_key": neighbors_key,
+    }
+    return target if copy else None
+
+
+@beartype
+def hotspot_modules(
+    adata: AnnData,
+    *,
+    fdr_threshold: float = 0.05,
+    min_size: int = 10,
+    key_added: str = "hotspot",
+    copy: bool = False,
+) -> AnnData | None:
+    """Gene modules from the ``hotspot_gene_cor`` Z-scores (Hotspot).
+
+    Average-linkage clustering of the pair Z-scores, cut as Hotspot's
+    ``compute_modules`` does. Reruns cheaply at a new threshold.
+
+    Args:
+        adata: AnnData annotated by ``hotspot_gene_cor`` under ``key_added``.
+        fdr_threshold: BH level at which a gene pair counts as significant.
+        min_size: Minimum genes per module.
+        key_added: The ``hotspot_gene_cor`` key.
+        copy: Return an annotated copy instead of mutating ``adata``.
+
+    Returns:
+        The annotated copy when ``copy=True``, otherwise ``None``. Writes the
+        module per gene to ``var[f"{key_added}_module"]`` (categorical, missing
+        for unassigned genes and genes outside the correlation), and the
+        settings to ``uns[key_added]["modules_params"]``.
+
+    Raises:
+        ValueError: If ``hotspot_gene_cor`` has not run under ``key_added``,
+            ``fdr_threshold`` is outside (0, 1] or ``min_size`` is below one.
+    """
+    _check_target(adata, key_added, copy)
+    if not 0 < fdr_threshold <= 1:
+        raise ValueError("fdr_threshold must be in (0, 1]")
+    if min_size < 1:
+        raise ValueError("min_size must be at least one")
+    entry = adata.uns.get(key_added)
+    if not isinstance(entry, dict) or "gene_cor" not in entry:
+        raise ValueError(
+            f"no gene correlations under uns[{key_added!r}]; run hotspot_gene_cor first"
+        )
+    gene_cor = entry["gene_cor"]
+    z = np.ascontiguousarray(gene_cor["z"], dtype=np.float64)
+    labels = _scbix.hotspot_modules(z, float(fdr_threshold), min_size)
+
+    target = adata.copy() if copy else adata
+    column = np.full(adata.n_vars, np.nan)
+    column[adata.var_names.get_indexer(gene_cor["genes"])] = labels
+    target.var[f"{key_added}_module"] = (
+        pd.Series(column, index=adata.var_names).astype("Int64").astype("category")
+    )
+    target.uns[key_added]["modules_params"] = {
+        "fdr_threshold": fdr_threshold,
+        "min_size": min_size,
     }
     return target if copy else None

@@ -200,3 +200,50 @@ def test_gene_cor_matches_bixverse_wheel(hotspot_adata):
 
     got = hotspot_adata.uns["hotspot"]["gene_cor"]["z"]
     np.testing.assert_allclose(got, expected["z"], rtol=1e-5)
+
+
+def _with_gene_cor(a):
+    sb.tl.hotspot_autocor(a, verbose=False)
+    sb.tl.hotspot_gene_cor(a, genes=_STRUCTURED + _NOISE, verbose=False)
+    return a
+
+
+def test_modules_groups_structured_genes(hotspot_adata):
+    a = _with_gene_cor(hotspot_adata)
+    sb.tl.hotspot_modules(a, min_size=3)
+
+    modules = a.var["hotspot_module"]
+    assert modules[_STRUCTURED].nunique() == 1
+    assert modules[_STRUCTURED].notna().all()
+    assert modules[_NOISE].isna().all()
+    assert modules.drop(_STRUCTURED + _NOISE).isna().all()
+    assert "modules_params" in a.uns["hotspot"]
+
+
+def test_modules_requires_gene_cor(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+    with pytest.raises(ValueError, match="hotspot_gene_cor"):
+        sb.tl.hotspot_modules(hotspot_adata)
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"fdr_threshold": 0.0}, {"fdr_threshold": 1.5}, {"min_size": 0}]
+)
+def test_modules_rejects_out_of_range(hotspot_adata, kwargs):
+    a = _with_gene_cor(hotspot_adata)
+
+    with pytest.raises(ValueError):
+        sb.tl.hotspot_modules(a, **kwargs)
+
+
+def test_modules_matches_bixverse_wheel(hotspot_adata):
+    bv = pytest.importorskip("bixverse")
+    a = _with_gene_cor(hotspot_adata)
+    sb.tl.hotspot_modules(a, min_size=3)
+
+    z = a.uns["hotspot"]["gene_cor"]["z"]
+    expected = bv._bixverse.hotspot_cluster_genes(z, 0.05, 3)
+
+    got = a.var["hotspot_module"][_STRUCTURED + _NOISE].astype(float).to_numpy()
+    np.testing.assert_array_equal(got, expected)
