@@ -1,10 +1,14 @@
 """Hotspot gene autocorrelation, pair correlation and modules on AnnData."""
 
+from dataclasses import asdict
+
 import numpy as np
 import pytest
 from scipy import sparse
 
+import scbix as sb
 from scbix import _scbix
+from scbix.tl import HotspotParams
 
 pytestmark = pytest.mark.native
 
@@ -53,3 +57,90 @@ def test_gene_cor_follows_requested_gene_order():
     got = _scbix.hotspot_gene_cor(*args, params, order, 0)["z"]
 
     np.testing.assert_allclose(got, ref[np.ix_(order, order)], rtol=1e-6)
+
+
+def _graph(a):
+    dist = a.obsp["distances"].tocsr()
+    k = np.diff(dist.indptr)[0]
+    order = np.argsort(dist.data.reshape(-1, k), axis=1)
+    idx = np.take_along_axis(dist.indices.reshape(-1, k), order, axis=1)
+    return idx.astype(np.uint32), np.take_along_axis(
+        dist.data.reshape(-1, k), order, axis=1
+    ).astype(np.float32)
+
+
+def test_parameter_defaults_match_bixverse():
+    bixverse_params = pytest.importorskip("bixverse.params")
+    wheel = asdict(bixverse_params.HotspotParams())
+
+    assert HotspotParams().to_rust() == {k: wheel[k] for k in asdict(HotspotParams())}
+
+
+def test_autocor_writes_var(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+    var = hotspot_adata.var
+    for col in ("hotspot_c", "hotspot_z", "hotspot_pval", "hotspot_fdr"):
+        assert col in var
+    assert var["hotspot_fdr"].between(0, 1).all()
+    assert set(var["hotspot_z"].nlargest(5).index) == {f"g{i}" for i in range(5)}
+    assert "params" in hotspot_adata.uns["hotspot"]
+
+
+def test_autocor_copy(hotspot_adata):
+    out = sb.tl.hotspot_autocor(hotspot_adata, copy=True, verbose=False)
+
+    assert out is not None
+    assert "hotspot_z" in out.var
+    assert "hotspot_z" not in hotspot_adata.var
+    assert "hotspot" not in hotspot_adata.uns
+
+
+def test_autocor_rejects_non_integer_counts(hotspot_adata):
+    hotspot_adata.layers["counts"] = hotspot_adata.layers["counts"] * 0.5
+
+    with pytest.raises(ValueError, match="integer"):
+        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+
+def test_autocor_rejects_ragged_graph(hotspot_adata):
+    dist = hotspot_adata.obsp["distances"].tolil()
+    dist[0, dist.rows[0][0]] = 0
+    hotspot_adata.obsp["distances"] = dist.tocsr()
+
+    with pytest.raises(ValueError, match="same number of neighbours"):
+        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+
+def test_autocor_requires_neighbors(hotspot_adata):
+    del hotspot_adata.uns["neighbors"]
+
+    with pytest.raises(ValueError, match=r"sc\.pp\.neighbors"):
+        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+
+
+def test_autocor_matches_bixverse_wheel(hotspot_adata):
+    bv = pytest.importorskip("bixverse")
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    counts = hotspot_adata.layers["counts"]
+    idx, dist = _graph(hotspot_adata)
+    n_obs, n_vars = counts.shape
+
+    expected = bv._bixverse.mc_hotspot_autocor(
+        counts.data.astype(np.float32),
+        counts.indices.astype(np.uint32),
+        counts.indptr.astype(np.int64),
+        counts.shape,
+        hotspot_adata.obsm["X_pca"],
+        idx,
+        dist,
+        HotspotParams().to_rust(),
+        np.arange(n_obs, dtype=np.uint32),
+        np.arange(n_vars, dtype=np.uint32),
+        verbose=0,
+    )
+
+    order = np.asarray(expected["gene_idx"])
+    var = hotspot_adata.var.iloc[order]
+    np.testing.assert_allclose(var["hotspot_z"], expected["z_score"], rtol=1e-5)
+    np.testing.assert_allclose(var["hotspot_c"], expected["gearys_c"], rtol=1e-5)
