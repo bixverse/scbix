@@ -256,7 +256,11 @@ def hotspot_gene_cor(
     _check_unique_genes(adata)
     names = np.asarray(genes, dtype=str)
     positions = adata.var_names.get_indexer(names)
-    if names.size == 0 or len(set(names)) != names.size or np.any(positions < 0):
+    if (
+        names.size == 0
+        or np.any(positions < 0)
+        or np.unique(positions).size < names.size
+    ):
         raise ValueError("genes must be unique names from var_names, at least one")
 
     params = hotspot_params.to_rust()
@@ -325,16 +329,16 @@ def hotspot_modules(
     _check_cells(adata, entry, key_added)
     _check_unique_genes(adata)
     gene_cor = entry["gene_cor"]
-    z = np.ascontiguousarray(gene_cor["z"], dtype=np.float64)
-    labels = _scbix.hotspot_modules(z, float(fdr_threshold), min_size)
-
-    target = adata.copy() if copy else adata
     positions = adata.var_names.get_indexer(gene_cor["genes"])
     if np.any(positions < 0):
         raise ValueError(
             "genes from hotspot_gene_cor are missing from var_names; "
             "rerun hotspot_gene_cor after subsetting"
         )
+    z = np.ascontiguousarray(gene_cor["z"], dtype=np.float64)
+    labels = _scbix.hotspot_modules(z, float(fdr_threshold), min_size)
+
+    target = adata.copy() if copy else adata
     column = np.full(adata.n_vars, np.nan)
     column[positions] = labels
     target.var[f"{key_added}_module"] = (

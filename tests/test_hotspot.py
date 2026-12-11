@@ -370,3 +370,17 @@ def test_gene_cor_accepts_index_array_or_list(hotspot_adata, wrap):
     sb.tl.hotspot_gene_cor(hotspot_adata, genes=wrap(_STRUCTURED), verbose=False)
 
     assert list(hotspot_adata.uns["hotspot"]["gene_cor"]["genes"]) == _STRUCTURED
+
+
+def test_workflow_on_sparse_arrays(hotspot_adata):
+    ref = _with_gene_cor(hotspot_adata.copy())
+    hotspot_adata.layers["counts"] = sparse.csc_array(hotspot_adata.layers["counts"])
+    hotspot_adata.obsp["distances"] = sparse.csr_array(hotspot_adata.obsp["distances"])
+    a = _with_gene_cor(hotspot_adata)
+
+    np.testing.assert_allclose(a.var["hotspot_z"], ref.var["hotspot_z"], rtol=1e-6)
+    np.testing.assert_allclose(
+        a.uns["hotspot"]["gene_cor"]["z"],
+        ref.uns["hotspot"]["gene_cor"]["z"],
+        rtol=1e-6,
+    )
