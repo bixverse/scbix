@@ -212,7 +212,7 @@ def _autocor_settings(adata: AnnData, key_added: str) -> dict[str, Any]:
 def hotspot_gene_cor(
     adata: AnnData,
     *,
-    genes: Sequence[str],
+    genes: Sequence[str] | pd.Index | np.ndarray,
     hotspot_params: HotspotParams | None = None,
     key_added: str = "hotspot",
     copy: bool = False,
@@ -227,7 +227,8 @@ def hotspot_gene_cor(
 
     Args:
         adata: AnnData annotated by ``hotspot_autocor`` under ``key_added``.
-        genes: Gene names to correlate; sets the matrix order.
+        genes: Gene names to correlate, as a list, array or ``pd.Index``; sets
+            the matrix order.
         hotspot_params: Model and graph settings. ``None`` reuses those of
             ``hotspot_autocor``.
         key_added: The ``hotspot_autocor`` key; results go under

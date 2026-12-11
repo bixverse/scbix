@@ -5,6 +5,7 @@ from dataclasses import asdict
 import anndata as ad
 import manifolds_rs as mf
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import sparse
 
@@ -338,7 +339,7 @@ def test_autocor_signal_needs_the_graph(hotspot_adata):
     hotspot_adata.layers["counts"] = counts[perm]
     sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
 
-    assert (hotspot_adata.var.loc[_STRUCTURED, "hotspot_z"] < 3).all()
+    assert (hotspot_adata.var["hotspot_z"][_STRUCTURED] < 3).all()
 
 
 def test_workflow_on_scanpy_neighbors(hotspot_adata):
@@ -359,5 +360,13 @@ def test_workflow_on_scanpy_neighbors(hotspot_adata):
     sb.tl.hotspot_modules(a, min_size=3)
 
     assert set(top) == set(_STRUCTURED)
-    assert a.var.loc[_STRUCTURED, "hotspot_module"].nunique() == 1
-    assert a.var.loc[_STRUCTURED, "hotspot_module"].notna().all()
+    assert a.var["hotspot_module"][_STRUCTURED].nunique() == 1
+    assert a.var["hotspot_module"][_STRUCTURED].notna().all()
+
+
+@pytest.mark.parametrize("wrap", [pd.Index, np.asarray, list])
+def test_gene_cor_accepts_index_array_or_list(hotspot_adata, wrap):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    sb.tl.hotspot_gene_cor(hotspot_adata, genes=wrap(_STRUCTURED), verbose=False)
+
+    assert list(hotspot_adata.uns["hotspot"]["gene_cor"]["genes"]) == _STRUCTURED
