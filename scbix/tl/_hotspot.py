@@ -295,8 +295,14 @@ def hotspot_modules(
     labels = _scbix.hotspot_modules(z, float(fdr_threshold), min_size)
 
     target = adata.copy() if copy else adata
+    positions = adata.var_names.get_indexer(gene_cor["genes"])
+    if np.any(positions < 0):
+        raise ValueError(
+            "genes from hotspot_gene_cor are missing from var_names; "
+            "rerun hotspot_gene_cor after subsetting"
+        )
     column = np.full(adata.n_vars, np.nan)
-    column[adata.var_names.get_indexer(gene_cor["genes"])] = labels
+    column[positions] = labels
     target.var[f"{key_added}_module"] = (
         pd.Series(column, index=adata.var_names).astype("Int64").astype("category")
     )

@@ -247,3 +247,10 @@ def test_modules_matches_bixverse_wheel(hotspot_adata):
 
     got = a.var["hotspot_module"][_STRUCTURED + _NOISE].astype(float).to_numpy()
     np.testing.assert_array_equal(got, expected)
+
+
+def test_modules_rejects_genes_dropped_after_gene_cor(hotspot_adata):
+    a = _with_gene_cor(hotspot_adata)[:, 3:].copy()
+
+    with pytest.raises(ValueError, match="hotspot_gene_cor"):
+        sb.tl.hotspot_modules(a, min_size=3)
