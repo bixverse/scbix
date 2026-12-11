@@ -2,22 +2,38 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://bixverse.github.io/scbix/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/scbix/api/knn/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/scbix/api/tl/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/scbix/vignettes/doublets_metacells/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://bixverse.github.io/scbix/vignettes/embeddings/</loc>
-         <lastmod>2026-12-07</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://bixverse.github.io/scbix/vignettes/knn/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://bixverse.github.io/scbix/vignettes/nebula/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://bixverse.github.io/scbix/vignettes/scdblfinder/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://bixverse.github.io/scbix/vignettes/seacells/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
 </urlset>

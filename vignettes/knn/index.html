@@ -1,0 +1,1594 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Rust implementations of single cell methods for AnnData, scanpy style.">
+      
+      
+      
+        <link rel="canonical" href="https://bixverse.github.io/scbix/vignettes/knn/">
+      
+      
+        <link rel="prev" href="../seacells/">
+      
+      
+        <link rel="next" href="../nebula/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/profile/assets/bixverse-icon-light.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Nearest-neighbour benchmarks - scbix</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/assets/mkdocs/bixverse.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#benchmarking-nearest-neighbours" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="scbix" class="md-header__button md-logo" aria-label="scbix" data-md-component="logo">
+      
+  <img src="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/profile/assets/bixverse-icon-light.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            scbix
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Nearest-neighbour benchmarks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/bixverse/scbix" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    bixverse/scbix
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../embeddings/" class="md-tabs__link">
+          
+  
+  
+  Vignettes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../api/tl/" class="md-tabs__link">
+          
+  
+  
+  API reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="scbix" class="md-nav__button md-logo" aria-label="scbix" data-md-component="logo">
+      
+  <img src="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/profile/assets/bixverse-icon-light.png" alt="logo">
+
+    </a>
+    scbix
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/bixverse/scbix" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    bixverse/scbix
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vignettes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Vignettes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UMAP and t-SNE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../doublets_metacells/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Doublets and metacells
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scdblfinder/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Doublet detection with scDblFinder
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../seacells/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metacell construction with SEACells
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nearest-neighbour benchmarks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nearest-neighbour benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#run-the-benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run the benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and scale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics-and-measurement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics and measurement
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#linux-measurements-real-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux measurements (real data)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#synthetic-benchmarks-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synthetic benchmarks (2026-12-07)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Synthetic benchmarks (2026-12-07)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hardware-limitations-and-missing-real-data-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hardware limitations and missing real-data cases
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scanpy-v2-preview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scanpy V2 preview
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nebula/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NEBULA differential expression on AnnData
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NEBULA on AnnData (edge-rs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://bixverse.github.io/bonsai-rs/guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sanity and Bonsai (bonsai-rs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://bixverse.github.io/manifolds-rs/vignettes/umap_pacmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UMAP, PaCMAP and t-SNE (manifolds-rs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/knn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nearest neighbours
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#run-the-benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run the benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and scale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics-and-measurement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics and measurement
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#linux-measurements-real-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux measurements (real data)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#synthetic-benchmarks-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Synthetic benchmarks (2026-12-07)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Synthetic benchmarks (2026-12-07)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hardware-limitations-and-missing-real-data-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hardware limitations and missing real-data cases
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scanpy-v2-preview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scanpy V2 preview
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/bixverse/scbix/edit/main/docs/vignettes/knn.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="benchmarking-nearest-neighbours">Benchmarking nearest neighbours<a class="headerlink" href="#benchmarking-nearest-neighbours" title="Permanent link">&para;</a></h1>
+<p>Scanpy builds a distance graph and then computes connectivities for methods
+such as UMAP. This benchmark uses one fixed dense PCA embedding for every
+backend and measures the Scanpy graph workflow plus standalone index fit and
+query time. Accuracy uses identical seeded query cells and exact neighbors
+against the full selected reference; no dense all-pairs matrix is allocated.</p>
+<h2 id="run-the-benchmark">Run the benchmark<a class="headerlink" href="#run-the-benchmark" title="Permanent link">&para;</a></h2>
+<p>From the repository root, install the locked environment with CPython 3.13.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.13<span class="w"> </span>--extra<span class="w"> </span>knn<span class="w"> </span>--group<span class="w"> </span>dev<span class="w"> </span>--group<span class="w"> </span>vignettes
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">NUMBA_NUM_THREADS</span><span class="o">=</span><span class="m">4</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>benchmarks/knn.py<span class="w"> </span>HnswIndex<span class="w"> </span>--metric<span class="w"> </span>euclidean
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>ty<span class="w"> </span>check<span class="w"> </span>benchmarks/knn.py
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>pytest<span class="w"> </span>tests/test_benchmark_knn.py<span class="w"> </span>benchmarks/test_knn_vram.py
+</code></pre></div>
+<h2 id="data-and-scale">Data and scale<a class="headerlink" href="#data-and-scale" title="Permanent link">&para;</a></h2>
+<p>With no input, the script uses Scanpy's raw PBMC 3k dataset. The existing
+10k and 50k real-data results use PBMC 10k v3 and PBMC 68k, respectively; those
+independently processed datasets remain useful biological examples but are
+not a nested scaling comparison.</p>
+<p>To reproduce the PBMC embeddings, download <a href="https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_10k_v3/pbmc_10k_v3_filtered_feature_bc_matrix.h5">10x PBMC 10k v3</a> or
+<a href="https://cf.10xgenomics.com/samples/cell-exp/1.1.0/fresh_68k_pbmc_donor_a/fresh_68k_pbmc_donor_a_filtered_gene_bc_matrices.tar.gz">PBMC 68k</a> and prepare one 30-component PCA embedding per dataset:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ad</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">scanpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">adata</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_10x_h5</span><span class="p">(</span><span class="s2">"pbmc_10k_v3_filtered_feature_bc_matrix.h5"</span><span class="p">)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># For PBMC 68k use sc.io.read_10x_mtx() on the extracted matrix directory.</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">adata</span><span class="o">.</span><span class="n">var_names_make_unique</span><span class="p">()</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">sc</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">normalize_total</span><span class="p">(</span><span class="n">adata</span><span class="p">)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">sc</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="n">adata</span><span class="p">)</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">sc</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">highly_variable_genes</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="n">n_top_genes</span><span class="o">=</span><span class="mi">2000</span><span class="p">)</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">sc</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">pca</span><span class="p">(</span><span class="n">adata</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">adata</span><span class="o">.</span><span class="n">n_obs</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">obsm</span><span class="o">=</span><span class="p">{</span><span class="s2">"X_pca"</span><span class="p">:</span> <span class="n">adata</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"X_pca"</span><span class="p">]})</span><span class="o">.</span><span class="n">write_h5ad</span><span class="p">(</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="s2">"pbmc10k-pca.h5ad"</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">)</span>
+</code></pre></div>
+<p>For the synthetic scaling series used in this report, no external data is
+required. The <code>--synthetic</code> flag generates a seeded Gaussian matrix of the
+requested size (30 dimensions, seed 42). The sizes benchmarked are 10,000,
+50,000, and 100,000 cells with 512 exact queries per method at every size.
+Each size is an independent draw from the same generator. The reproduction
+script <code>run_benchmarks.py</code> enforces the full constrained protocol:
+one process, 4 threads, 4 GiB <code>RLIMIT_AS</code>, 300 s timeout per estimator,
+and immediate JSONL append.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3<span class="w"> </span>run_benchmarks.py
+</code></pre></div>
+<p><code>--input</code> expects an H5AD with a dense embedding in <code>obsm</code>; <code>--use-rep</code>
+selects its key. <code>--synthetic</code> instead creates a seeded Gaussian matrix and
+does not represent biological data. The CLI accepts <code>--cells</code>/<code>--n-cells</code>
+and <code>--k</code>/<code>--n-neighbors</code>.</p>
+<h2 id="metrics-and-measurement">Metrics and measurement<a class="headerlink" href="#metrics-and-measurement" title="Permanent link">&para;</a></h2>
+<p>Each invocation emits one JSON record. Run each backend in a fresh process,
+repeat three times on an idle machine, and report median runtime with its
+range or interquartile range. The embedding hash verifies methods used the
+same coordinates. <code>query_count</code> and <code>query_seed</code> record the exact-evaluation
+sample; every estimator at a given size uses those same query cells.</p>
+<ul>
+<li>Graph time includes a fresh fit, queries for all cells and Scanpy
+  connectivity construction. Standalone fit and sampled-query times are
+  reported separately. Preprocessing and H5AD loading are excluded from
+  phase timers but included in <code>total_wall_s</code>.
+  <code>exact_ground_truth_s</code> times the sampled brute-force evaluation.
+  GPU host/device transfers are not separated; WGPU fit time includes one
+  blocking query to drain pending device work.</li>
+<li>For each query, <code>R_i = sum(d_est) / sum(d_exact)</code> over the <code>k</code> returned
+  non-self neighbours and the exact <code>k</code> nearest non-self neighbours.
+  Distances are recomputed from the original embedding for both sets, so
+  squared or backend-transformed distances cannot alter the metric. Report
+  the mean and median of <code>R_i</code>; do not clip values to one. If both sums are
+  zero, <code>R_i = 1</code>; a positive estimated sum over a zero exact sum is
+  infinite. Non-finite summaries are JSON <code>null</code> and the record counts
+  infinite queries. Rank-wise ratios are omitted.</li>
+<li>Recall@k counts returned neighbours whose recomputed distance is at most
+  the exact kth distance plus <code>max(1e-7, 1e-6 * abs(cutoff))</code>. Thus equally
+  distant ties and duplicate observations are valid, independent of index
+  ordering; self-neighbours are excluded. Missing neighbours count as misses.</li>
+<li>Exact query search uses sklearn brute force in query batches sized to keep
+  the query-reference distance workspace near 128 MiB. It compares sampled
+  queries against the full selected reference; it does not allocate an
+  <code>N x N</code> matrix and does not validate an exhaustive all-cell graph.</li>
+<li>Peak process RSS is a high-water mark including imports, data and warm-up.
+  The baseline is captured after embedding preparation; the incremental
+  value is the difference of high-water marks, not per-call attribution.
+  Sampled GPU VRAM is device-wide, includes other users, and may miss short
+  allocations. NVIDIA model, driver and total VRAM are queried when
+  <code>--gpu-memory</code> receives a device index; use <code>--device</code> and <code>--gpu-driver</code>
+  for other hardware.
+  <code>threadpools</code> records the active BLAS/OpenMP libraries and thread counts.</li>
+<li>The warm-up graph call runs before measured work. Default search settings
+  are not accuracy-tuned; use documented <code>--params</code> for a small, meaningful
+  set of configurations and compare at matched accuracy.</li>
+</ul>
+<p>No 250k–1M run was executed for this change. Do not compare future AMD,
+NVIDIA or Apple Silicon timings as equivalent hardware results.</p>
+<h2 id="linux-measurements-real-data">Linux measurements (real data)<a class="headerlink" href="#linux-measurements-real-data" title="Permanent link">&para;</a></h2>
+<p>The table below preserves earlier single-run measurements on Linux 7.0.0-44
+(x86-64), AMD Ryzen AI 7 450 and Radeon 860M. Python 3.13.17, Scanpy 1.13.0,
+ann-search 0.8.0, scikit-learn 1.9.1 and PyNNDescent 0.7.0; 30 PCs, four
+threads, seed 42, 512 sampled queries and default search settings. The 10k
+and 50k values came from different PBMC datasets, not nested subsets.</p>
+<p>Entries show graph time in seconds / recall@15 in percent.
+These records predate tie-aware recall and distance-ratio calculation.</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th style="text-align: right;">10k Euclidean</th>
+<th style="text-align: right;">10k cosine</th>
+<th style="text-align: right;">50k Euclidean</th>
+<th style="text-align: right;">50k cosine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scikit-learn exact</td>
+<td style="text-align: right;">0.095 / 100.00</td>
+<td style="text-align: right;">0.527 / 100.00</td>
+<td style="text-align: right;">1.673 / 100.00</td>
+<td style="text-align: right;">10.144 / 100.00</td>
+</tr>
+<tr>
+<td>Scanpy / PyNNDescent</td>
+<td style="text-align: right;">0.590 / 99.52</td>
+<td style="text-align: right;">0.300 / 99.43</td>
+<td style="text-align: right;">0.592 / 96.46</td>
+<td style="text-align: right;">0.559 / 96.82</td>
+</tr>
+<tr>
+<td>HNSW</td>
+<td style="text-align: right;">0.273 / 99.91</td>
+<td style="text-align: right;">0.179 / 99.92</td>
+<td style="text-align: right;">1.378 / 99.45</td>
+<td style="text-align: right;">1.399 / 99.61</td>
+</tr>
+<tr>
+<td>IVF</td>
+<td style="text-align: right;">0.107 / 99.65</td>
+<td style="text-align: right;">0.056 / 99.52</td>
+<td style="text-align: right;">0.262 / 95.18</td>
+<td style="text-align: right;">0.251 / 95.46</td>
+</tr>
+<tr>
+<td>PiPNN</td>
+<td style="text-align: right;">0.134 / 99.92</td>
+<td style="text-align: right;">0.109 / 99.93</td>
+<td style="text-align: right;">0.612 / 99.75</td>
+<td style="text-align: right;">0.583 / 99.66</td>
+</tr>
+<tr>
+<td>NNDescent</td>
+<td style="text-align: right;">0.146 / 99.88</td>
+<td style="text-align: right;">0.098 / 99.80</td>
+<td style="text-align: right;">0.492 / 99.17</td>
+<td style="text-align: right;">0.561 / 99.23</td>
+</tr>
+<tr>
+<td>ann-search exhaustive</td>
+<td style="text-align: right;">0.169 / 100.00</td>
+<td style="text-align: right;">0.201 / 100.00</td>
+<td style="text-align: right;">1.944 / 100.00</td>
+<td style="text-align: right;">4.528 / 100.00</td>
+</tr>
+<tr>
+<td>WGPU CAGRA</td>
+<td style="text-align: right;">0.133 / 100.00</td>
+<td style="text-align: right;">0.131 / 99.99</td>
+<td style="text-align: right;">0.745 / 99.95</td>
+<td style="text-align: right;">0.755 / 99.92</td>
+</tr>
+<tr>
+<td>WGPU exhaustive</td>
+<td style="text-align: right;">0.042 / 100.00</td>
+<td style="text-align: right;">0.044 / 100.00</td>
+<td style="text-align: right;">0.944 / 100.00</td>
+<td style="text-align: right;">0.613 / 100.00</td>
+</tr>
+<tr>
+<td>WGPU IVF</td>
+<td style="text-align: right;">0.040 / 99.51</td>
+<td style="text-align: right;">0.077 / 99.23</td>
+<td style="text-align: right;">0.375 / 95.31</td>
+<td style="text-align: right;">0.221 / 96.33</td>
+</tr>
+<tr>
+<td>WGPU PiPNN</td>
+<td style="text-align: right;">0.116 / 99.19</td>
+<td style="text-align: right;">0.202 / 99.17</td>
+<td style="text-align: right;">0.605 / 98.16</td>
+<td style="text-align: right;">0.672 / 98.46</td>
+</tr>
+</tbody>
+</table>
+<p>The exhaustive methods recovered all sampled exact neighbours in those
+historical runs. CPU PiPNN and WGPU CAGRA exceeded 99.5% recall at 50,000
+cells. Default IVF was faster on that host and recovered fewer neighbours.
+Different datasets, single runs and the old recall definition limit
+cross-size comparisons; the table has no distance-ratio measurements.</p>
+<p>The original raw record is retained at
+<code>benchmarks/results/knn-linux.json</code>. It contains fit, sampled-query and
+warm-up times, process RSS, sampled device VRAM, dependency versions,
+embedding hashes, stored graph degree and self edges. The scikit-learn
+and PyNNDescent transformers stored 17 edges per row. ann-search
+transformers stored 16, with some approximate searches omitting self.
+Recall used the same 15 non-self neighbour target throughout.</p>
+<h2 id="synthetic-benchmarks-2026-12-07">Synthetic benchmarks (2026-12-07)<a class="headerlink" href="#synthetic-benchmarks-2026-12-07" title="Permanent link">&para;</a></h2>
+<p>These results use the constrained protocol: one benchmark process at a time,
+4-thread limit, 4 GiB <code>RLIMIT_AS</code>, 300 s timeout, 512 exact queries per
+method, synthetic Gaussian embeddings (30 dimensions, seed 42). Exhaustive CPU and
+GPU methods (<code>sklearn</code>, <code>ExhaustiveIndex</code>, <code>ExhaustiveGpuIndex</code>) run only at
+10k; they are intentionally omitted at 50k and 100k to avoid OOM and long
+full-graph searches. <code>KmknnIndex</code> is included at all sizes. GPU methods
+require an AMD Radeon 860M; CPU runs were recorded even when GPU was
+available. All 60 policy-compliant runs succeeded.</p>
+<p>Hardware: Linux 7.0.0-44 (x86-64), AMD Ryzen AI 7 450 and Radeon 860M.
+Python 3.13.17, Scanpy 1.13.0, ann-search 0.8.0, scikit-learn 1.9.1,
+PyNNDescent 0.7.0. Threads: 4, seed 42, 512 sampled queries, 30 dimensions,
+default search settings.</p>
+<p>Graph time in seconds / recall@15 in percent. Distance-ratio mean/median are
+computed with tie-aware recall (see <em>Metrics and measurement</em>).</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th style="text-align: right;">10k Euclidean</th>
+<th style="text-align: right;">10k cosine</th>
+<th style="text-align: right;">50k Euclidean</th>
+<th style="text-align: right;">50k cosine</th>
+<th style="text-align: right;">100k Euclidean</th>
+<th style="text-align: right;">100k cosine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scanpy / PyNNDescent</td>
+<td style="text-align: right;">0.539 / 88.72</td>
+<td style="text-align: right;">0.276 / 86.86</td>
+<td style="text-align: right;">0.658 / 78.36</td>
+<td style="text-align: right;">0.859 / 74.36</td>
+<td style="text-align: right;">1.116 / 73.16</td>
+<td style="text-align: right;">1.320 / 66.68</td>
+</tr>
+<tr>
+<td>HNSW</td>
+<td style="text-align: right;">0.289 / 98.09</td>
+<td style="text-align: right;">0.310 / 99.84</td>
+<td style="text-align: right;">2.075 / 95.43</td>
+<td style="text-align: right;">3.022 / 99.39</td>
+<td style="text-align: right;">5.598 / 93.54</td>
+<td style="text-align: right;">9.217 / 99.30</td>
+</tr>
+<tr>
+<td>KmknnIndex</td>
+<td style="text-align: right;">0.105 / 100.00</td>
+<td style="text-align: right;">0.100 / 100.00</td>
+<td style="text-align: right;">1.052 / 100.00</td>
+<td style="text-align: right;">1.082 / 100.00</td>
+<td style="text-align: right;">3.717 / 100.00</td>
+<td style="text-align: right;">3.961 / 100.00</td>
+</tr>
+<tr>
+<td>IVF</td>
+<td style="text-align: right;">0.054 / 56.24</td>
+<td style="text-align: right;">0.057 / 62.14</td>
+<td style="text-align: right;">0.242 / 58.46</td>
+<td style="text-align: right;">0.288 / 63.05</td>
+<td style="text-align: right;">0.692 / 58.22</td>
+<td style="text-align: right;">0.699 / 63.71</td>
+</tr>
+<tr>
+<td>PiPNN</td>
+<td style="text-align: right;">0.125 / 99.52</td>
+<td style="text-align: right;">0.112 / 99.64</td>
+<td style="text-align: right;">0.791 / 97.15</td>
+<td style="text-align: right;">0.670 / 97.29</td>
+<td style="text-align: right;">1.657 / 94.66</td>
+<td style="text-align: right;">1.616 / 95.44</td>
+</tr>
+<tr>
+<td>NNDescent</td>
+<td style="text-align: right;">0.103 / 97.29</td>
+<td style="text-align: right;">0.089 / 91.98</td>
+<td style="text-align: right;">0.582 / 94.00</td>
+<td style="text-align: right;">0.558 / 84.47</td>
+<td style="text-align: right;">1.380 / 91.47</td>
+<td style="text-align: right;">1.340 / 80.86</td>
+</tr>
+<tr>
+<td>WGPU CAGRA</td>
+<td style="text-align: right;">0.144 / 99.62</td>
+<td style="text-align: right;">0.145 / 99.93</td>
+<td style="text-align: right;">0.816 / 98.70</td>
+<td style="text-align: right;">0.781 / 99.35</td>
+<td style="text-align: right;">1.724 / 97.84</td>
+<td style="text-align: right;">1.668 / 98.78</td>
+</tr>
+<tr>
+<td>WGPU IVF</td>
+<td style="text-align: right;">0.042 / 57.43</td>
+<td style="text-align: right;">0.043 / 62.54</td>
+<td style="text-align: right;">0.222 / 58.93</td>
+<td style="text-align: right;">0.256 / 63.06</td>
+<td style="text-align: right;">0.490 / 58.85</td>
+<td style="text-align: right;">0.528 / 63.71</td>
+</tr>
+<tr>
+<td>WGPU PiPNN</td>
+<td style="text-align: right;">0.122 / 97.08</td>
+<td style="text-align: right;">0.113 / 97.77</td>
+<td style="text-align: right;">0.703 / 91.35</td>
+<td style="text-align: right;">0.656 / 91.35</td>
+<td style="text-align: right;">1.501 / 86.51</td>
+<td style="text-align: right;">1.355 / 87.47</td>
+</tr>
+</tbody>
+</table>
+<p>Exhaustive baselines (10k only):</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th style="text-align: right;">10k Euclidean</th>
+<th style="text-align: right;">10k cosine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scikit-learn exact</td>
+<td style="text-align: right;">0.089 / 100.00</td>
+<td style="text-align: right;">0.330 / 100.00</td>
+</tr>
+<tr>
+<td>ann-search ExhaustiveIndex</td>
+<td style="text-align: right;">0.113 / 100.00</td>
+<td style="text-align: right;">0.203 / 100.00</td>
+</tr>
+<tr>
+<td>WGPU ExhaustiveGpuIndex</td>
+<td style="text-align: right;">0.058 / 100.00</td>
+<td style="text-align: right;">0.057 / 100.00</td>
+</tr>
+</tbody>
+</table>
+<p>Notes:</p>
+<ul>
+<li><code>KmknnIndex</code> achieves exact recall at all synthetic sizes by design.</li>
+<li><code>PyNNDescent</code> recall drops with size on synthetic data; this is expected
+  for its default parameters and differs from the real PBMC runs where it
+  exceeded 96% at 50k.</li>
+<li>IVF recall stays around 56–63% at default <code>nprobe</code>; increase <code>nprobe</code> via
+  <code>--params</code> for higher accuracy.</li>
+<li>GPU VRAM peaked at ~2.0 GiB for IVF at 100k; CAGRA and PiPNN stayed
+  near 1.7 GiB.</li>
+<li>Peak RSS stayed under 1.2 GiB for CPU methods; GPU methods add
+  ~400–600 MiB host overhead.</li>
+</ul>
+<p>The full machine-readable records (fit, query, graph, RSS, VRAM, distance
+ratios, embedding hashes) are in <code>benchmarks/results/knn-new.jsonl</code>.</p>
+<h3 id="hardware-limitations-and-missing-real-data-cases">Hardware limitations and missing real-data cases<a class="headerlink" href="#hardware-limitations-and-missing-real-data-cases" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The 10k/50k real-data results use different PBMC donors (not nested
+  subsets). No common 10k/50k/100k nested reference exists in this repo.</li>
+<li>Four real-data <code>KmknnIndex</code> cases (10k euclidean, 10k cosine, 50k euclidean,
+  50k cosine on the original PBMC embeddings) could not be run because the
+  <code>pbmc10k-pca.h5ad</code> and <code>pbmc68k-pca.h5ad</code> files are not present. Downloading
+  the raw 10x datasets is out of scope for this benchmark update.</li>
+<li>No 250k/500k/1M runs were attempted; the 4 GiB cap and 300 s timeout
+  exclude exhaustive methods and would require a larger synthetic or
+  real embedding. The PC could likely handle larger non-exhaustive runs,
+  but they were not attempted under this protocol.</li>
+</ul>
+<h2 id="scanpy-v2-preview">Scanpy V2 preview<a class="headerlink" href="#scanpy-v2-preview" title="Permanent link">&para;</a></h2>
+<p>In <a href="https://github.com/scverse/scanpy/pull/4578">Scanpy PR #4578</a>, <code>search</code> builds distances and <code>refine</code> builds
+connectivities. The preview at <code>319ce1ea6</code> accepted the five CPU estimators
+available then directly as <code>search=</code> with <code>refine="binary"</code> on 128 dense
+rows. <code>KmknnIndex</code> was added later and was not tested against this preview.
+The prototype used an isolated Scanpy 1.13 environment and installed the
+preview checkout without dependency resolution because its development
+version conflicts with the plotting package's Scanpy constraint. Retest
+neighbour counts, diagonal handling and refiners as the preview evolves.
+The examples on this site use the Scanpy 1.13 transformer interface.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      MIT licensed
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.top", "navigation.tracking", "content.code.copy", "content.action.edit", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  <script data-mkdocs-jupyter-mathjax="{&quot;url&quot;: &quot;https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js&quot;, &quot;version&quot;: 4}">
+/* Shared by full pages and Material's instant navigation. */
+(() => {
+  const config = JSON.parse(document.currentScript.dataset.mkdocsJupyterMathjax);
+  if (window.mkdocsJupyterMathJax) return;
+
+  let loading;
+  let queue = Promise.resolve();
+  let previous = [];
+
+  const ready = async () => {
+    if (!loading) {
+      loading = (async () => {
+        let math = window.MathJax;
+        if (!math?.typesetPromise) {
+          const url = new URL(config.url, document.baseURI).href;
+          const existing = Array.from(document.scripts).find(script =>
+            script.src && (script.src === url || script.id === 'MathJax-script' ||
+              (/mathjax/i.test(script.src) &&
+               /\/(?:MathJax|latest|(?:tex|mml)(?:-mml)?-(?:chtml|svg))\.js(?:[?#]|$)/i.test(script.src))));
+          if (existing) {
+            if (!math?.startup?.promise) {
+              await new Promise((resolve, reject) => {
+                existing.addEventListener('load', resolve, { once: true });
+                existing.addEventListener('error', reject, { once: true });
+              });
+            }
+          } else {
+            // Keep site macros, delimiters and startup hooks when supplied.
+            const options = math || {};
+            window.MathJax = {
+              ...options,
+              loader: {
+                ...options.loader,
+                load: Array.from(new Set(['ui/safe', ...(options.loader?.load || [])]))
+              },
+              startup: { typeset: false, ...options.startup },
+              tex: {
+                tags: 'ams',
+                useLabelIds: true,
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true,
+                ...options.tex
+              }
+            };
+            await new Promise((resolve, reject) => {
+              const script = document.createElement('script');
+              script.src = config.url;
+              script.id = 'MathJax-script';
+              script.async = true;
+              script.onload = resolve;
+              script.onerror = reject;
+              document.head.appendChild(script);
+            });
+          }
+        }
+        math = window.MathJax;
+        await math.startup.promise;
+        return math;
+      })();
+    }
+    const math = await loading;
+    // A site owner can extend the v3 queue again on each navigation.
+    await math.startup.promise;
+    return math;
+  };
+
+  const unrendered = node => {
+    if (node.matches('mjx-container')) return [];
+    if (!node.querySelector('mjx-container')) return [node];
+    // In v3, scanning generated assistive MathML again produces nested output.
+    return Array.from(node.children).flatMap(unrendered);
+  };
+
+  const refresh = () => {
+    // A separate chain also serializes v3, without changing v4's startup promise.
+    queue = queue.then(async () => {
+      const notebooks = Array.from(document.querySelectorAll('.jupyter-wrapper'));
+      if (!notebooks.length && !previous.length) return;
+      if (notebooks.length === previous.length &&
+          notebooks.every((node, index) => node === previous[index])) return;
+      const math = await ready();
+      if (previous.length) {
+        math.typesetClear(previous);
+        math.texReset();
+      }
+      previous = notebooks.filter(node => node.isConnected);
+      const pending = previous.flatMap(unrendered);
+      if (pending.length) await math.typesetPromise(pending);
+    }).catch(error => console.error('mkdocs-jupyter: MathJax rendering failed', error));
+    return queue;
+  };
+
+  window.mkdocsJupyterMathJax = { refresh };
+  const start = () => {
+    if (typeof document$ !== 'undefined') document$.subscribe(refresh);
+    else refresh();
+  };
+  // Theme bundles and user-provided MathJax scripts can follow notebook content.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else start();
+})();
+
+</script>
+</body>
+</html>
