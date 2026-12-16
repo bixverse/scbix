@@ -116,7 +116,7 @@ target may succeed.
 
 ## Hotspot
 
-Hotspot (DeTomaso and Yosef, 2021) scores genes for autocorrelation over the
+Hotspot ([DeTomaso and Yosef, 2021](https://doi.org/10.1016/j.cels.2021.04.005)) scores genes for autocorrelation over the
 cell neighbour graph, correlates the informative ones pairwise and clusters
 them into modules. Three steps, as in `bixverse.pathways`:
 
@@ -140,5 +140,13 @@ step 1 (reordering is fine) or when genes of step 2 are no longer in
 and edge weights with bixverse defaults; the neighbour search fields of
 `bixverse.params.HotspotParams` are absent because the graph comes from
 scanpy.
+
+**Relation to YosefLab/hotspot.** The method is that of the paper above, but
+scbix does not call or depend on the original
+[YosefLab/hotspot](https://github.com/YosefLab/Hotspot) Python package. The
+computation is the Rust implementation in `bixverse-sc`, and the neighbour
+graph comes from `sc.pp.neighbors`. Parity with the bixverse implementation is
+tested in `tests/test_hotspot.py`. No comparison against YosefLab/hotspot is
+part of this repository.
 
 ::: scbix.tl
