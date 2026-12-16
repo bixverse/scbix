@@ -35,6 +35,10 @@ pip install scbix
 pip install 'scbix[all]'  # include UMAP, t-SNE, NEBULA, Sanity/Bonsai and kNN
 ```
 
+Prebuilt wheels exist for macOS and Linux only, on x86_64 and arm64/aarch64
+(abi3, Python 3.10 and later). There are no Windows wheels and no source
+distribution on PyPI, so Windows users have to build from source (below).
+
 The base install includes NumPy, SciPy, AnnData, `tl.scdblfinder`,
 `tl.seacells` and the Hotspot tools (`tl.hotspot_autocor`,
 `tl.hotspot_gene_cor`, `tl.hotspot_modules`).
