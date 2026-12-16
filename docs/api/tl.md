@@ -77,8 +77,8 @@ otherwise the function mutates `adata` and returns `None`.
 
 Set algorithm options through `ScdblfinderParams`. It uses Bixverse defaults
 and takes a `KnnParams` object through `knn`. `KnnParams(k=None)`, the
-default, keeps scDblFinder's automatic neighbour count, also when you only
-change the search method. When `fast_cluster=True` and
+default, keeps the automatic neighbour count of the Bixverse scDblFinder
+implementation, also when you only change the search method. When `fast_cluster=True` and
 `n_centroids=None`, scbix resolves the centroid count to
 `int(sqrt(n_cells) * 4)`.
 
@@ -87,6 +87,12 @@ independently. Groups under 50 cells are rejected and groups under 500 cells
 warn. Results retain the original observation order, cluster labels are
 prefixed with the group name, and `uns` stores per-group thresholds, rates,
 selected genes, and resolved parameters.
+
+The engine is the Rust scDblFinder implementation in `bixverse-sc`, which
+follows the approach of the R package scDblFinder. scbix is tested against the
+`bixverse` wheel, which runs the same engine, so those tests cover parameter
+handling and AnnData plumbing only. No comparison with the R package is part of
+this repository, and its scores and calls are not guaranteed to be identical.
 
 ## SEACells
 
@@ -109,6 +115,11 @@ neighbours. `use_rep` accepts a string or, on
 AnnData 0.13 or later, an `A.obsm[...]` accessor. Use `key_added` to store
 another fit or rerun to replace the existing output. Use `copy=True` to
 annotate a copy, including when the input is a view.
+
+The fit is the Rust SEACells implementation in `bixverse-sc`. scbix is tested
+against the `bixverse` wheel, which runs the same engine, so those tests cover
+parameter handling and AnnData plumbing only. No comparison with the original
+Python SEACells package is part of this repository.
 
 Bixverse's greedy initialisation can fail for some embeddings and metacell
 targets. A failed fit raises PyO3's `PanicException` and writes no outputs. A smaller
@@ -143,10 +154,40 @@ scanpy.
 
 **Relation to YosefLab/hotspot.** The method is that of the paper above, but
 scbix does not call or depend on the original
-[YosefLab/hotspot](https://github.com/YosefLab/Hotspot) Python package. The
-computation is the Rust implementation in `bixverse-sc`, and the neighbour
-graph comes from `sc.pp.neighbors`. Parity with the bixverse implementation is
-tested in `tests/test_hotspot.py`. No comparison against YosefLab/hotspot is
-part of this repository.
+[YosefLab/hotspot](https://github.com/YosefLab/Hotspot) Python package
+(`hotspotsc` on PyPI). The computation is the Rust implementation in
+`bixverse-sc`, and the neighbour graph comes from `sc.pp.neighbors`.
+
+**Agreement with hotspotsc 1.1.3.** `tests/test_hotspot_reference.py` compares
+scbix with stored hotspotsc output on a 500 cell by 1,000 gene subset of PBMC3k
+(random cells, seed 0), with the same exact 15-neighbour graph, unweighted, for
+the `danb` and `normal` models. `tests/reference/make_hotspot_reference.py`
+regenerates it. The test requires autocorrelation and gene-gene Z-scores within
+1e-3, no FDR call changing at 0.05, and identical module partitions. The
+largest differences seen were:
+
+| model | autocorrelation Z | gene-gene Z (100 genes) | FDR calls at 0.05 |
+|---|---|---|---|
+| `danb` | 2.8e-5 | 1.9e-5 | no change (599 significant) |
+| `normal` | 4.6e-5 | 1.7e-5 | no change (574 significant) |
+
+A one-off run on all of PBMC3k (2,700 cells, 11,139 genes, exact 30-neighbour
+graph, unweighted, script not part of this repository) gave Z-scores within
+2.5e-4 for both models, identical FDR calls at 0.05 and the same modules as
+hotspotsc with `core_only=True`, which scbix follows. The
+test does not cover the `bernoulli` model, because the two implementations
+disagree on it. On the same full run its Z-scores differed by up to 1.64 and 9
+of 11,139 genes crossed an FDR of 0.05. The cause is how library size is
+binned: hotspotsc cuts log10 depth with `pandas.qcut` (interpolated quantile
+edges, right-closed bins), while `bixverse-sc` takes the sorted value at each
+quantile position (left-closed bins). Giving hotspotsc the `bixverse-sc`
+binning reduced the largest Z difference to 2.4e-3. Which binning is intended
+is not settled.
+
+A graph written by `sc.pp.neighbors(n_neighbors=30)` stores 29 neighbours per
+cell. scbix uses all 29. In the one-off run hotspotsc, given the same scanpy
+graph, used 28 neighbours per cell, so the two tools can differ slightly on a
+scanpy graph even with identical settings. The size of that effect was not
+measured.
 
 ::: scbix.tl
