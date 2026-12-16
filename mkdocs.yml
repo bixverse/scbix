@@ -68,9 +68,6 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.superfences
 
-hooks:
-  - dev/mkdocs_hooks.py
-
 plugins:
   - search
   - mkdocs-jupyter:
