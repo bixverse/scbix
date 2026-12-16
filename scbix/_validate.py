@@ -121,10 +121,14 @@ def _wide_counts(values: np.ndarray) -> np.ndarray:
 
 
 def _validate_count_values(values: np.ndarray) -> None:
-    """Reject anything that does not cast losslessly to uint32."""
+    """Reject anything that does not cast losslessly to uint32, or is all zero."""
     kind = values.dtype.kind
     if kind not in "iuf":
         raise TypeError("the selected count matrix must contain real numeric values")
+    # An all-zero matrix sends scDblFinder into an endless loop (0/0 library
+    # ratio) and panics Hotspot.
+    if not values.any():
+        raise ValueError("the selected count matrix is all zero")
     if np.any(values < 0) or (
         kind == "f"
         and (not np.all(np.isfinite(values)) or np.any(values != np.floor(values)))
