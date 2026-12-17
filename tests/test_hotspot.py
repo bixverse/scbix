@@ -107,6 +107,28 @@ def test_autocor_rejects_non_integer_counts(hotspot_adata):
     assert "scDblFinder" not in str(err.value)
 
 
+def _constant_depth(a):
+    """Valid non-zero counts with 100 UMIs in every cell."""
+    rng = np.random.default_rng(3)
+    x = rng.multinomial(100, np.ones(a.n_vars) / a.n_vars, size=a.n_obs)
+    return sparse.csr_matrix(x, dtype=np.int32)
+
+
+def test_autocor_rejects_constant_library_size(hotspot_adata):
+    # Unguarded, bixverse-sc panics (a BaseException, not an Exception).
+    hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
+    with pytest.raises(ValueError, match="library sizes"):
+        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    assert "hotspot" not in hotspot_adata.uns
+
+
+def test_gene_cor_rejects_constant_library_size(hotspot_adata):
+    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
+    hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
+    with pytest.raises(ValueError, match="library sizes"):
+        sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+
+
 def test_autocor_rejects_ragged_graph(hotspot_adata):
     dist = hotspot_adata.obsp["distances"].tolil()
     dist[0, dist.rows[0][0]] = 0
