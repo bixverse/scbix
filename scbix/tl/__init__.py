@@ -17,11 +17,13 @@ from ._hotspot import (
     hotspot_gene_cor,
     hotspot_modules,
 )
+from ._palantir import PalantirParams, palantir
 from ._seacells import SeacellsParams, seacells
 
 __all__ = [
     "HotspotParams",
     "KnnParams",
+    "PalantirParams",
     "ScdblfinderParams",
     "SeacellsParams",
     "bonsai",
@@ -29,6 +31,7 @@ __all__ = [
     "hotspot_gene_cor",
     "hotspot_modules",
     "nebula",
+    "palantir",
     "sanity",
     "scdblfinder",
     "seacells",

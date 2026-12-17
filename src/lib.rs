@@ -7,6 +7,7 @@ use pyo3::prelude::*;
 
 mod doublets;
 mod hotspot;
+mod palantir;
 mod seacells;
 
 /// The `_scbix` extension module.
@@ -18,5 +19,6 @@ fn _scbix(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hotspot::hotspot_gene_cor, m)?)?;
     m.add_function(wrap_pyfunction!(hotspot::hotspot_modules, m)?)?;
     m.add_function(wrap_pyfunction!(seacells::seacells, m)?)?;
+    m.add_function(wrap_pyfunction!(palantir::palantir, m)?)?;
     Ok(())
 }
