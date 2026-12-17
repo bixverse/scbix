@@ -43,8 +43,8 @@ def test_parameter_defaults_and_conversion():
     assert rust["e_means_epochs"] is None
 
 
-def test_parameter_defaults_match_bixverse():
-    bixverse_params = pytest.importorskip("bixverse.params")
+def test_parameter_defaults_match_bixverse(bixverse):
+    bixverse_params = bixverse.params
 
     assert ScdblfinderParams().to_rust() == asdict(bixverse_params.ScdblfinderParams())
 
@@ -403,10 +403,16 @@ def test_native_rejects_malformed_sparse_buffers(scdblfinder_adata, sparse_forma
 @pytest.mark.native
 @pytest.mark.parametrize("sparse_format", ["csr", "csc"])
 @pytest.mark.parametrize("use_defaults", [False, True])
-def test_scdblfinder_matches_bixverse(
-    scdblfinder_adata, tmp_path, sparse_format, use_defaults
+def test_scdblfinder_wrapper_matches_bixverse_wheel(
+    bixverse, scdblfinder_adata, tmp_path, sparse_format, use_defaults
 ):
-    bv = pytest.importorskip("bixverse")
+    """Wrapper consistency, not validation.
+
+    Both sides run the same bixverse-sc engine, so this checks scbix's parameter
+    handling and AnnData plumbing only. It says nothing about agreement with R
+    scDblFinder.
+    """
+    bv = bixverse
     pl = pytest.importorskip("polars")
     from bixverse.params import MinQualityParams
     from bixverse.params import ScdblfinderParams as BixverseParams
