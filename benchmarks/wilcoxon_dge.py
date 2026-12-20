@@ -1,19 +1,24 @@
-"""Wilcoxon DGE benchmark: scbix vs Scanpy vs illico on simulated counts.
+"""Wilcoxon DGE benchmark: scbix vs Scanpy vs illico on simulated or real counts.
 
 Every variant runs in a fresh process, so peak RSS and the cold call (the first
 call in the process, not a cold page cache) are not shared. Thread counts are
-set through each engine's own knob. scbix stage times come from its opt-in
-`SCBIX_TIMING` timer, so they are the committed code's, not a re-implementation.
+set through each engine's own knob. scbix times include its own normalisation of
+the raw counts; illico and Scanpy get log-normalised input, prepared outside
+their time and reported as `normalise_s`.
 
 The orchestrator waits for a quiet machine before each worker (background CPU,
 that is every process except the benchmark, below `--max-background` cores) and
-each worker samples the background CPU while its timed calls run. The
-machine-wide load average is recorded before and after but includes the
-benchmark's own threads. Run it on a machine with no other heavy jobs.
+each worker has a sampler process that records the background CPU and the peak
+memory (RSS, every 5 ms) while its timed calls run. The machine-wide load average
+is recorded before and after but includes the benchmark's own threads. Run it
+on a machine with no other heavy jobs.
 
     python -m benchmarks.wilcoxon_dge --cells 50000 --genes 10000 \\
         --threads 1 --threads 4 --threads 8 --threads 16 --repeat 5 \\
         --output results.json
+
+`--data counts.h5ad --group-key sample` times a real matrix of raw counts in `X`
+instead.
 
 `--interleave` keeps one worker per variant alive and calls them round-robin
 within each repeat, so background load on a shared machine hits every variant
@@ -22,21 +27,22 @@ alike. The background gate is then checked once per round, not per worker.
 
 import itertools
 import json
+import multiprocessing
 import os
 import platform
 import subprocess
 import sys
-import threading
 import time
 
 import click
+import psutil
 
 # variant -> (engine, sparse layout of the input the user passes)
 VARIANTS = {
     "scbix": ("scbix", "csr"),
-    "scbix-low-memory": ("scbix", "csr"),
     "scbix-csc": ("scbix", "csc"),
     "illico": ("illico", "csr"),
+    "illico-csc": ("illico", "csc"),
     "scanpy": ("scanpy", "csr"),
 }
 PATHS = ("rest", "ref")
@@ -66,49 +72,57 @@ def simulate(n_cells: int, n_genes: int, n_groups: int, seed: int):
     return adata
 
 
+def load_counts(path: str, group_key: str):
+    """Raw counts from an h5ad in the layout `simulate` returns, groups as g0, g1..."""
+    import anndata as ad
+    from scipy import sparse
+
+    source = ad.read_h5ad(path)
+    adata = ad.AnnData(sparse.csr_matrix(source.X))
+    labels = source.obs[group_key].astype("category").cat.remove_unused_categories()
+    adata.obs["group"] = [f"g{c}" for c in labels.cat.codes]
+    adata.obs["group"] = adata.obs["group"].astype("category")
+    adata.layers["counts"] = adata.X.copy()
+    return adata
+
+
+def background_cores(process: psutil.Process | None = None) -> float:
+    """CPU in use since the last call, in cores, without that of `process`."""
+    busy = psutil.cpu_percent() / 100 * (psutil.cpu_count() or 1)
+    return max(0.0, busy - process.cpu_percent() / 100) if process else busy
+
+
 def busy_cores(seconds: float) -> float:
-    """Machine-wide CPU in use over `seconds`, in cores, from `/proc/stat`."""
-
-    def read() -> tuple[float, float]:
-        with open("/proc/stat") as handle:
-            f = [float(x) for x in handle.readline().split()[1:]]
-        idle = f[3] + f[4]  # idle + iowait
-        return sum(f[:8]) - idle, sum(f[:8])
-
-    b0, t0 = read()
+    """Machine-wide CPU in use over `seconds`, in cores."""
+    background_cores()
     time.sleep(seconds)
-    (b1, t1) = read()
-    return (b1 - b0) / (t1 - t0) * (os.cpu_count() or 1)
+    return background_cores()
 
 
-def own_cpu_s() -> float:
-    """CPU seconds this process (all threads) has used."""
-    with open("/proc/self/stat") as handle:
-        f = handle.read().rsplit(")", 1)[1].split()
-    return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+def sample(pid: int, conn) -> None:
+    """Watch `pid` until told to stop, then send its peak memory and background CPU.
 
-
-def background_sampler(stop: threading.Event, out: list[float]) -> None:
-    """Append the CPU used by everything except this process, once per 0.5 s."""
-    ticks = os.sysconf("SC_CLK_TCK")
-
-    def machine() -> float:
-        with open("/proc/stat") as handle:
-            f = [float(x) for x in handle.readline().split()[1:]]
-        return (sum(f[:8]) - f[3] - f[4]) / ticks
-
-    m0, o0, t0 = machine(), own_cpu_s(), time.perf_counter()
-    while not stop.wait(0.5):
-        m1, o1, t1 = machine(), own_cpu_s(), time.perf_counter()
-        out.append(max(0.0, (m1 - m0) - (o1 - o0)) / (t1 - t0))
-        m0, o0, t0 = m1, o1, t1
-
-
-def rss_mib(field: str) -> float:
-    """A `/proc/self/status` memory field (`VmRSS` or `VmHWM`) in MiB."""
-    with open("/proc/self/status") as handle:
-        line = next(row for row in handle if row.startswith(field))
-    return int(line.split()[1]) / 1024
+    Runs in its own process: an engine that holds the GIL would starve a thread.
+    """
+    process = psutil.Process(pid)
+    baseline = peak = process.memory_info().rss
+    background_cores(process)
+    cores, last = [], time.perf_counter()
+    conn.send("ready")
+    while not conn.poll(0.005):
+        peak = max(peak, process.memory_info().rss)
+        if time.perf_counter() - last >= 0.5:
+            cores.append(background_cores(process))
+            last = time.perf_counter()
+    if not cores:  # a call shorter than one sampling window
+        cores.append(background_cores(process))
+    conn.send(
+        {
+            "peak_mib": (peak - baseline) / 2**20,
+            "background_mean_cores": sum(cores) / len(cores),
+            "background_max_cores": max(cores),
+        }
+    )
 
 
 def call(variant: str, adata, path: str, threads: int, groups: list[str]) -> float:
@@ -125,7 +139,6 @@ def call(variant: str, adata, path: str, threads: int, groups: list[str]) -> flo
             "group",
             groups=selected,
             reference=reference,
-            low_memory=variant == "scbix-low-memory",
         )
     elif engine == "scanpy":
         import scanpy as sc
@@ -168,30 +181,29 @@ def prepare(variant: str, data: str):
 
 def timed_call(variant: str, adata, path: str, threads: int, groups: list[str]) -> dict:
     """One DGE call on a fresh copy: seconds, peak RSS, background CPU and load."""
-    import numpy as np
     import scanpy as sc
 
     work = adata.copy()
+    start = time.perf_counter()
     if VARIANTS[variant][0] != "scbix":  # Scanpy and illico rank log-normalised X
         sc.pp.normalize_total(work, target_sum=1e4)
         sc.pp.log1p(work)
-    # Peak RSS is the call alone: reset the high-water mark after set-up.
-    with open("/proc/self/clear_refs", "w") as handle:
-        handle.write("5")
-    baseline = rss_mib("VmRSS")
-    stop, samples = threading.Event(), []
-    sampler = threading.Thread(target=background_sampler, args=(stop, samples))
+    normalise_s = time.perf_counter() - start  # not in `time_s`
+    spawn = multiprocessing.get_context("spawn")
+    conn, child = spawn.Pipe()
+    sampler = spawn.Process(target=sample, args=(os.getpid(), child))
     sampler.start()
-    load_before = os.getloadavg()[0]
+    conn.recv()
+    load_before = psutil.getloadavg()[0]
     seconds = call(variant, work, path, threads, groups)
-    load_after = os.getloadavg()[0]
-    stop.set()
+    load_after = psutil.getloadavg()[0]
+    conn.send("stop")
+    sampled = conn.recv()
     sampler.join()
     return {
         "time_s": seconds,
-        "peak_mib": rss_mib("VmHWM") - baseline,
-        "background_mean_cores": float(np.mean(samples)) if samples else 0.0,
-        "background_max_cores": max(samples, default=0.0),
+        "normalise_s": normalise_s,
+        **sampled,
         "loadavg1_before": load_before,
         "loadavg1_after": load_after,
     }
@@ -209,6 +221,7 @@ def summarise(calls: list[dict]) -> dict:
         "median_s": float(med),
         "q1_s": float(q1),
         "q3_s": float(q3),
+        "normalise_s": float(np.median([c["normalise_s"] for c in calls])),
         "peak_mib": max(c["peak_mib"] for c in calls),
         "background_mean_cores": float(
             np.mean([c["background_mean_cores"] for c in calls])
@@ -252,24 +265,6 @@ def wait_quiet(max_background: float, wait_minutes: float, label: str) -> float:
     return background
 
 
-def stage_medians(stderr: str) -> dict[str, float]:
-    """Median warm-call stage times from the `SCBIX_TIMING` lines of a worker."""
-    rust, py = [], []
-    for line in stderr.splitlines():
-        if not line.startswith("scbix-timing"):
-            continue
-        fields = dict(kv.split("=") for kv in line.split()[1:])
-        (rust if "engine_s" in fields else py).append(
-            {k: float(v) for k, v in fields.items()}
-        )
-    out: dict[str, float] = {}
-    for rows in (rust[1:], py[1:]):  # drop the cold call
-        for key in rows[0] if rows else ():
-            values = sorted(r[key] for r in rows)
-            out[key] = values[len(values) // 2]
-    return out
-
-
 def versions() -> dict[str, str]:
     """Versions of everything that decides the numbers."""
     from importlib.metadata import version
@@ -294,6 +289,13 @@ def versions() -> dict[str, str]:
 @click.option("--genes", default=5_000, show_default=True)
 @click.option("--groups", "n_groups", default=8, show_default=True)
 @click.option("--seed", default=0, show_default=True)
+@click.option(
+    "--data",
+    "counts_path",
+    type=click.Path(exists=True, dir_okay=False),
+    help="h5ad with raw counts in X, instead of simulating.",
+)
+@click.option("--group-key", help="obs column with the groups of --data.")
 @click.option("--threads", multiple=True, type=int, default=(1, 4), show_default=True)
 @click.option("--variant", "variants", multiple=True, type=click.Choice(list(VARIANTS)))
 @click.option("--path", "paths", multiple=True, type=click.Choice(PATHS))
@@ -318,6 +320,8 @@ def main(
     genes,
     n_groups,
     seed,
+    counts_path,
+    group_key,
     threads,
     variants,
     paths,
@@ -344,17 +348,25 @@ def main(
             click.echo(json.dumps(summarise(calls)))
         return
 
+    if (counts_path is None) != (group_key is None):
+        raise click.UsageError("--data and --group-key go together")
+
     import tempfile
 
     variants = variants or tuple(VARIANTS)
     paths = paths or PATHS
     scratch = tempfile.mkdtemp(prefix="wilcoxon_bench_")
     data = os.path.join(scratch, "sim.h5ad")
-    simulate(cells, genes, n_groups, seed).write_h5ad(data)
+    if counts_path:
+        adata = load_counts(counts_path, group_key)
+    else:
+        adata = simulate(cells, genes, n_groups, seed)
+    adata.write_h5ad(data)
     meta = {
-        "cells": cells,
-        "genes": genes,
-        "groups": n_groups,
+        "data": counts_path or "simulated",
+        "cells": adata.n_obs,
+        "genes": adata.n_vars,
+        "groups": adata.obs["group"].nunique(),
         "seed": seed,
         "repeat": repeat,
         "interleave": interleave,
@@ -364,12 +376,14 @@ def main(
         ),
         "versions": versions(),
     }
+    del adata
     rows = []
 
     def env_for(n_threads: int) -> dict:
         return {
             **os.environ,
-            "SCBIX_TIMING": "1",
+            # macOS keeps large freed blocks, which would hide later peaks.
+            "MallocLargeCache": "0",
             "RAYON_NUM_THREADS": str(n_threads),
             "NUMBA_NUM_THREADS": str(n_threads),
             "OMP_NUM_THREADS": str(n_threads),
@@ -377,7 +391,7 @@ def main(
             "MKL_NUM_THREADS": str(n_threads),
         }
 
-    def add_row(variant, path, n_threads, background, result, stderr):
+    def add_row(variant, path, n_threads, background, result):
         row = {
             "variant": variant,
             "path": path,
@@ -385,8 +399,6 @@ def main(
             "background_cores_before": background,
             **result,
         }
-        if VARIANTS[variant][0] == "scbix":
-            row["stages_s"] = stage_medians(stderr)
         rows.append(row)
         click.echo(json.dumps({k: v for k, v in row.items() if k != "calls"}))
 
@@ -427,11 +439,9 @@ def main(
             for variant, proc in procs.items():
                 proc.stdin.close()
                 proc.wait()
-                with open(errs[variant]) as handle:
-                    stderr = handle.read()
                 add_row(
                     variant, path, n_threads, max(background),
-                    summarise(calls[variant]), stderr,
+                    summarise(calls[variant]),
                 )  # fmt: skip
     else:
         for n_threads, path, variant in itertools.product(threads, paths, variants):
@@ -446,7 +456,7 @@ def main(
                 check=True,
             )
             result = json.loads(out.stdout.splitlines()[-1])
-            add_row(variant, path, n_threads, background, result, out.stderr)
+            add_row(variant, path, n_threads, background, result)
     if output:
         with open(output, "w") as handle:
             json.dump({"meta": meta, "rows": rows}, handle, indent=1)

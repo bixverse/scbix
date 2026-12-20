@@ -56,6 +56,7 @@ dev = [
     # Reference implementations for tests/test_wilcoxon.py and benchmarks/wilcoxon_dge.py.
     "scanpy>=1.13; python_version >= '3.13'",
     "illico>=0.7; python_version >= '3.13'",
+    "psutil>=5.9",
 ]
 # mkdocstrings reads the installed package: `maturin develop --release` first.
 docs = [
