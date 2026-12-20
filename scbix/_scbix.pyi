@@ -7,6 +7,9 @@ from numpy.typing import NDArray
 
 __version__: str
 
+def counts_to_u32(
+    values: NDArray[np.float32 | np.float64 | np.int32 | np.int64],
+) -> NDArray[np.uint32]: ...
 def scdblfinder(
     data: NDArray[np.uint32],
     indices: NDArray[np.int32],

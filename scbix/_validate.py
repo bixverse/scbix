@@ -7,6 +7,8 @@ from anndata import AnnData
 from scipy import sparse
 from scipy.sparse import csc_array, csc_matrix, csr_array, csr_matrix
 
+from . import _scbix
+
 try:
     from anndata.acc import LayerAcc, MultiAcc
 except ImportError:
@@ -20,6 +22,7 @@ else:
 CountMatrix = csr_matrix | csc_matrix | csr_array | csc_array
 
 _INDEX_DTYPES = (np.dtype(np.int32), np.dtype(np.int64))
+_RUST_COUNT_DTYPES = (np.float32, np.float64, np.int32, np.int64)
 
 
 def _layer_key(layer: LayerRef) -> str | None:
@@ -64,8 +67,8 @@ def _counts(adata: AnnData, layer: str | None) -> tuple[CountMatrix, tuple[str, 
     if len(genes) != n_vars:
         raise ValueError("the selected count matrix does not match its var names")
     if isinstance(matrix, np.ndarray):
-        _validate_count_values(matrix)
-        return sparse.csr_matrix(matrix, dtype=np.uint32), genes
+        counts = _checked_counts(matrix.ravel()).reshape(matrix.shape)
+        return sparse.csr_matrix(counts), genes
     if not isinstance(
         matrix,
         (sparse.csr_matrix, sparse.csr_array, sparse.csc_matrix, sparse.csc_array),
@@ -95,8 +98,7 @@ def _counts(adata: AnnData, layer: str | None) -> tuple[CountMatrix, tuple[str, 
             raise ValueError("invalid compressed sparse count buffers")
         constructor = sparse.csr_matrix if matrix.format == "csr" else sparse.csc_matrix
         if matrix.has_canonical_format:
-            _validate_count_values(matrix.data)
-            data = matrix.data.astype(np.uint32, copy=False)
+            data = _checked_counts(matrix.data)
             if data is matrix.data:
                 return matrix, genes
             return constructor((data, indices, offsets), shape=matrix.shape), genes
@@ -116,23 +118,16 @@ def _wide_counts(values: np.ndarray) -> np.ndarray:
     """Check counts and widen them so summing duplicates cannot wrap."""
     if values.size >= 2**32:
         raise ValueError("the count matrix has too many stored entries")
-    _validate_count_values(values)
-    return values.astype(np.uint64)
+    return _checked_counts(values).astype(np.uint64)
 
 
-def _validate_count_values(values: np.ndarray) -> None:
-    """Reject anything that does not cast losslessly to uint32, or is all zero."""
-    kind = values.dtype.kind
-    if kind not in "iuf":
+def _checked_counts(values: np.ndarray) -> np.ndarray:
+    """Cast to uint32, rejecting all-zero values and any the cast would change."""
+    if values.dtype.kind not in "iuf":
         raise TypeError("the selected count matrix must contain real numeric values")
-    # An all-zero matrix sends scDblFinder into an endless loop (0/0 library
-    # ratio) and panics Hotspot.
-    if not values.any():
-        raise ValueError("the selected count matrix is all zero")
-    if np.any(values < 0) or (
-        kind == "f"
-        and (not np.all(np.isfinite(values)) or np.any(values != np.floor(values)))
-    ):
-        raise ValueError("counts must be finite, non-negative integers")
-    if np.any(values >= 2**32):
-        raise ValueError("counts must fit in uint32")
+    if values.dtype == np.uint32:
+        if not values.any():
+            raise ValueError("the selected count matrix is all zero")
+        return values
+    dtype = values.dtype if values.dtype in _RUST_COUNT_DTYPES else np.float64
+    return _scbix.counts_to_u32(np.ascontiguousarray(values, dtype=dtype))
