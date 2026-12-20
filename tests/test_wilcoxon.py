@@ -40,24 +40,27 @@ def adata() -> ad.AnnData:
     return a
 
 
-def _scanpy_reference(adata, **kwargs):
+def _scanpy_reference(adata, *, tie_correct=True, **kwargs):
     sc = pytest.importorskip("scanpy")
     ref = adata.copy()
     sc.pp.normalize_total(ref, target_sum=1e4)
     sc.pp.log1p(ref)
     sc.tl.rank_genes_groups(
-        ref, "grp", method="wilcoxon", tie_correct=True, use_raw=False, **kwargs
+        ref, "grp", method="wilcoxon", tie_correct=tie_correct, use_raw=False, **kwargs
     )
     return sc, ref
 
 
 @pytest.mark.parametrize("fmt", [sparse.csr_matrix, sparse.csc_matrix, np.asarray])
 @pytest.mark.parametrize("reference", ["rest", "a"])
-def test_matches_scanpy(adata, fmt, reference):
+@pytest.mark.parametrize("tie_correct", [True, False])
+def test_matches_scanpy(adata, fmt, reference, tie_correct):
     """Scores, p-values and rankings agree for sparse and dense input."""
-    sc, ref = _scanpy_reference(adata, reference=reference)
+    sc, ref = _scanpy_reference(adata, reference=reference, tie_correct=tie_correct)
     adata.layers["counts"] = fmt(adata.layers["counts"].toarray())
-    scbix.tl.rank_genes_groups(adata, "grp", reference=reference)
+    scbix.tl.rank_genes_groups(
+        adata, "grp", reference=reference, tie_correct=tie_correct
+    )
     for group in ref.uns["rank_genes_groups"]["names"].dtype.names:
         want = sc.get.rank_genes_groups_df(ref, group).set_index("names")
         got = sc.get.rank_genes_groups_df(adata, group).set_index("names")
@@ -105,12 +108,7 @@ def test_matches_scipy_on_engine_layer(adata, reference):
             use_continuity=False,
         ).pvalue
         got = got.loc[[f"G{i}" for i in expressed]].to_numpy()
-        z = pd.Series(res["scores"][group], index=res["names"][group])
-        far = np.abs(z.loc[[f"G{i}" for i in expressed]].to_numpy()) > 6
-        # bixverse-core's `z_scores_to_pval` is exact to ~1e-7 up to |z| = 6 but
-        # uses a two-term tail series beyond it (~3 / z^4 relative error).
-        np.testing.assert_allclose(got[~far], want[~far], rtol=1e-5)
-        np.testing.assert_allclose(got[far], want[far], rtol=5e-3)
+        np.testing.assert_allclose(got, want, rtol=1e-5)
 
 
 def test_matches_illico(adata):
@@ -217,7 +215,6 @@ def test_min_proportion_masks_genes(adata):
         ({"groupby": "missing"}, "not found"),
         ({"groups": ["zzz"]}, "not categories"),
         ({"reference": "zzz"}, "not categories"),
-        ({"tie_correct": False}, "tie_correct"),
         ({"n_genes": 0}, "n_genes"),
         ({"min_proportion": 2.0}, "min_proportion"),
     ],

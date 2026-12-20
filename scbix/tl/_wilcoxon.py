@@ -1,4 +1,4 @@
-"""AnnData-facing Wilcoxon DGE, shaped like `scanpy.tl.rank_genes_groups`."""
+"""AnnData-facing Wilcoxon DGE: Scanpy-shaped marker genes and one-vs-each markers."""
 
 from __future__ import annotations
 
@@ -17,6 +17,29 @@ from .._validate import CountMatrix, LayerRef, _counts, _layer_key
 
 _MIN_GROUP_CELLS = 2
 _SAMPLE_SIZE = 100_000
+
+_SUMMARY_FIELDS = (
+    "pts",
+    "median_auroc",
+    "min_auroc",
+    "mean_auroc",
+    "max_auroc",
+    "min_rank",
+    "simes_p",
+    "simes_fdr",
+    "max_p",
+    "max_p_fdr",
+)
+
+# `per_comparison` column -> result key from the Rust engine.
+_COMPARISON_FIELDS = {
+    "auroc": "auroc",
+    "scores": "scores",
+    "logfoldchanges": "lfc",
+    "pvals": "pvals",
+    "pvals_adj": "pvals_adj",
+    "pts_rival": "pts_rival",
+}
 
 
 def _check_raw_counts(adata: AnnData, key: str | None) -> None:
@@ -41,6 +64,23 @@ def _check_raw_counts(adata: AnnData, key: str | None) -> None:
             "(log-normalised or scaled data?); pass the raw integer counts layer "
             "with layer=..."
         )
+
+
+@beartype
+def _group_cells(
+    adata: AnnData, groupby: str
+) -> tuple[list[str], np.ndarray, list[np.ndarray]]:
+    """Category names, category code per cell (-1 if missing) and cells per category."""
+    if groupby not in adata.obs:
+        raise ValueError(f"groupby {groupby!r} not found in adata.obs")
+    labels = adata.obs[groupby].astype("category").cat.remove_unused_categories()
+    codes = labels.cat.codes.to_numpy()
+    categories = [str(c) for c in labels.cat.categories]
+    return (
+        categories,
+        codes,
+        [np.flatnonzero(codes == i) for i in range(len(categories))],
+    )
 
 
 @beartype
@@ -74,8 +114,8 @@ def rank_genes_groups(
     * Ranks are taken on ``ln1p(count / library_size * 1e4)`` derived from the
       raw counts, so pass raw integer counts, not ``X`` after ``log1p``. This
       gives the same ranks as ``normalize_total(target_sum=1e4)`` + ``log1p``.
-    * Ties are always corrected (``tie_correct=True``, Scanpy's default is
-      ``False``). P-values use the normal approximation.
+    * Ties are corrected by default (Scanpy's default is ``tie_correct=False``).
+      P-values use the normal approximation.
     * ``logfoldchanges`` follows Scanpy, ``log2((expm1(mean_group) + 1e-9) /
       (expm1(mean_other) + 1e-9))``, with the means taken over the same
       log1p CP10k values (``ln1p(count / library_size * 1e4)``) the ranks use.
@@ -92,7 +132,8 @@ def rank_genes_groups(
             listed in ``groups``) or one category to compare against.
         layer: Layer name or AnnData accessor. Use ``None`` or ``A.X`` for X.
         n_genes: Genes kept per group, ``None`` for all.
-        tie_correct: Must be ``True``; the engine has no uncorrected variant.
+        tie_correct: Correct the variance of the test for ties. ``False`` gives
+            Scanpy's default, with smaller absolute scores.
         corr_method: Multiple-testing correction, Benjamini-Hochberg only.
         min_proportion: Test only genes expressed in at least this fraction of
             the group or the comparison cells. ``0.0`` tests every gene.
@@ -118,19 +159,12 @@ def rank_genes_groups(
         ValueError: If a group or the reference is unknown or has fewer than two
             cells, or the matrix does not contain raw integer counts.
     """
-    if not tie_correct:
-        raise ValueError("tie_correct=False is not supported by the engine")
-    if groupby not in adata.obs:
-        raise ValueError(f"groupby {groupby!r} not found in adata.obs")
     if n_genes is not None and n_genes < 1:
         raise ValueError("n_genes must be positive")
     if not 0.0 <= min_proportion <= 1.0:
         raise ValueError("min_proportion must lie in [0, 1]")
 
-    labels = adata.obs[groupby].astype("category").cat.remove_unused_categories()
-    categories = [str(c) for c in labels.cat.categories]
-    codes = labels.cat.codes.to_numpy()
-    members = [np.flatnonzero(codes == i) for i in range(len(categories))]
+    categories, codes, members = _group_cells(adata, groupby)
     sizes = dict(zip(categories, map(len, members), strict=True))
 
     selected = categories if groups == "all" else groups
@@ -150,9 +184,6 @@ def rank_genes_groups(
     matrix, genes = _counts(adata, _layer_key(layer))
     validate_s = time.perf_counter() - start
     start = time.perf_counter()
-    # shortcut: scipy's tocsc() is a single-threaded copy. Switch to
-    # InMemoryCounts::with_minor_cache once a released bixverse-sc-data has it
-    # (bixverse-rs 2ed395ec, unreleased as of 0.14.0).
     if not low_memory and reference == "rest" and matrix.format == "csr":
         matrix = matrix.tocsc()
     convert_s = time.perf_counter() - start
@@ -171,6 +202,7 @@ def rank_genes_groups(
             [m.tolist() for m in every],
             None,
             min_proportion,
+            tie_correct,
             int(verbose),
         )
         rows = [categories.index(g) for g in selected]
@@ -184,6 +216,7 @@ def rank_genes_groups(
             [members[categories.index(g)].tolist() for g in selected],
             members[categories.index(reference)].tolist(),
             min_proportion,
+            tie_correct,
             int(verbose),
         )
         rows = list(range(len(selected)))
@@ -217,7 +250,7 @@ def rank_genes_groups(
             "use_raw": False,
             "layer": _layer_key(layer),
             "corr_method": corr_method,
-            "tie_correct": True,
+            "tie_correct": tie_correct,
         },
         "names": names,
         "scores": table("scores", "float32"),
@@ -230,6 +263,173 @@ def rank_genes_groups(
             out[name] = pd.DataFrame(
                 res[name][rows].T, index=list(genes), columns=selected
             )
+
+    adata = adata.copy() if copy else adata
+    adata.uns[key_added] = out
+    return adata if copy else None
+
+
+@beartype
+def find_specific_markers(
+    adata: AnnData,
+    groupby: str,
+    *,
+    groups: Literal["all"] | list[str] = "all",
+    layer: LayerRef = "counts",
+    alternative: Literal["greater", "less", "twosided"] = "greater",
+    tie_correct: bool = True,
+    min_proportion: float = 0.05,
+    per_comparison: bool = False,
+    low_memory: bool = False,
+    key_added: str = "specific_markers",
+    copy: bool = False,
+    verbose: bool | int = False,
+) -> AnnData | None:
+    """Find markers that hold up against every other group separately.
+
+    :func:`rank_genes_groups` pools all other cells into one "rest", which the
+    largest groups dominate. Here each group is tested against each other group
+    (its rivals) on its own with the Wilcoxon (Mann-Whitney U) test, and the
+    results are summarised per gene: a high ``min_auroc`` means the gene
+    separates the group from all of them. Counts are read, and ranks taken, as
+    in :func:`rank_genes_groups`.
+
+    Writes ``adata.uns[key_added]`` with the ``params`` and a ``summary`` data
+    frame, one row per group and tested gene in ``var`` order:
+
+    * ``group``, ``names``, and ``pts``, the fraction of expressing cells.
+    * ``median_auroc``, ``min_auroc``, ``mean_auroc``, ``max_auroc`` over the
+      rivals, and ``worst_rival``, the one giving ``min_auroc``.
+    * ``min_rank``: the gene's best rank by AUROC against any single rival.
+    * ``simes_p``, ``simes_fdr``: the gene differs from at least one rival.
+    * ``max_p``, ``max_p_fdr``: the gene differs from every rival.
+
+    Args:
+        adata: In-memory AnnData with raw integer counts.
+        groupby: ``obs`` column defining the groups. Cells with a missing value
+            are ignored.
+        groups: ``"all"`` or the categories to report. Every category stays a
+            rival either way.
+        layer: Layer name or AnnData accessor. Use ``None`` or ``A.X`` for X.
+        alternative: Test alternative. ``"greater"`` asks for genes higher in the
+            group.
+        tie_correct: Correct the variance of the test for ties.
+        min_proportion: Test only genes expressed in at least this fraction of any
+            group. ``0.0`` tests every gene.
+        per_comparison: Also store a ``per_comparison`` data frame, one row per
+            group, rival and tested gene, with ``auroc``, ``scores``,
+            ``logfoldchanges`` (Scanpy's definition), ``pvals``, ``pvals_adj``,
+            ``pts`` and ``pts_rival``. It grows with the square of the number of
+            groups.
+        low_memory: Skip the CSC copy of CSR counts, as in
+            :func:`rank_genes_groups`. The results are identical.
+        key_added: Key in ``adata.uns``.
+        copy: Return a modified copy instead of mutating ``adata``.
+        verbose: ``False``/``0`` for silent, ``True``/``1`` for progress, or ``2``
+            for detailed progress.
+
+    Returns:
+        ``None`` when ``copy=False``; otherwise the modified AnnData copy.
+
+    Raises:
+        TypeError: If inputs have the wrong types.
+        ValueError: If a group is unknown, there are fewer than two categories,
+            any category has fewer than two cells, no gene passes
+            ``min_proportion``, or the matrix does not contain raw integer counts.
+
+    References:
+        Soneson and Robinson, Nat Methods, 2018; Lun et al., F1000Research, 2016.
+    """
+    if not 0.0 <= min_proportion <= 1.0:
+        raise ValueError("min_proportion must lie in [0, 1]")
+    categories, _, members = _group_cells(adata, groupby)
+    selected = categories if groups == "all" else groups
+    unknown = [g for g in selected if g not in categories]
+    if unknown:
+        raise ValueError(f"not categories of {groupby!r}: {unknown}")
+    if not selected or len(categories) < 2:
+        raise ValueError("need at least one group to report and two categories")
+    small = [
+        c for c, m in zip(categories, members, strict=True) if len(m) < _MIN_GROUP_CELLS
+    ]
+    if small:
+        raise ValueError(f"need groups with at least 2 cells; too small: {small}")
+
+    _check_raw_counts(adata, _layer_key(layer))
+    matrix, genes = _counts(adata, _layer_key(layer))
+    if not low_memory and matrix.format == "csr":
+        matrix = matrix.tocsc()
+    references = [categories.index(g) for g in selected]
+    keep, arms = _scbix.specific_markers(
+        matrix.data,
+        matrix.indices.astype(np.int32, copy=False),
+        matrix.indptr.astype(np.int64, copy=False),
+        matrix.shape,
+        matrix.format == "csr",
+        [m.tolist() for m in members],
+        references,
+        min_proportion,
+        alternative,
+        tie_correct,
+        per_comparison,
+        int(verbose),
+    )
+    if not keep.any():
+        raise ValueError("no gene passes min_proportion in any group")
+
+    n_kept, n_rivals = int(keep.sum()), len(categories) - 1
+    gene_codes, gene_names = pd.factorize(np.asarray(genes, dtype=object)[keep])
+    rivals = [np.delete(np.arange(n_rivals + 1), r) for r in references]
+
+    from_codes = pd.Categorical.from_codes
+    out: dict = {
+        "params": {
+            "groupby": groupby,
+            "method": "wilcoxon",
+            "layer": _layer_key(layer),
+            "alternative": alternative,
+            "tie_correct": tie_correct,
+            "min_proportion": min_proportion,
+        },
+        "summary": pd.DataFrame(
+            {
+                "group": from_codes(np.repeat(references, n_kept), categories),
+                "names": from_codes(np.tile(gene_codes, len(arms)), gene_names),
+                **{
+                    name: np.concatenate([arm[name] for arm in arms])
+                    for name in _SUMMARY_FIELDS
+                },
+                "worst_rival": from_codes(
+                    np.concatenate(
+                        [
+                            r[arm["worst_rival"]]
+                            for r, arm in zip(rivals, arms, strict=True)
+                        ]
+                    ),
+                    categories,
+                ),
+            }
+        ),
+    }
+    if per_comparison:
+        out["per_comparison"] = pd.DataFrame(
+            {
+                "group": from_codes(
+                    np.repeat(references, n_kept * n_rivals), categories
+                ),
+                "rival": from_codes(
+                    np.repeat(np.concatenate(rivals), n_kept), categories
+                ),
+                "names": from_codes(
+                    np.tile(gene_codes, len(arms) * n_rivals), gene_names
+                ),
+                **{
+                    column: np.concatenate([arm[field].ravel() for arm in arms])
+                    for column, field in _COMPARISON_FIELDS.items()
+                },
+                "pts": np.concatenate([np.tile(arm["pts"], n_rivals) for arm in arms]),
+            }
+        )
 
     adata = adata.copy() if copy else adata
     adata.uns[key_added] = out

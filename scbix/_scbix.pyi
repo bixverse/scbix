@@ -1,6 +1,6 @@
 # Type stub for the compiled `_scbix` extension. Mirrors src/lib.rs.
 
-from typing import TypedDict
+from typing import Any, TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
@@ -83,5 +83,20 @@ def wilcoxon_dge(
     groups: list[list[int]],
     reference: list[int] | None,
     min_proportion: float,
+    tie_correct: bool,
     verbose: int,
 ) -> _WilcoxonResult: ...
+def specific_markers(
+    data: NDArray[np.uint32],
+    indices: NDArray[np.int32],
+    indptr: NDArray[np.int64],
+    shape: tuple[int, int],
+    is_csr: bool,
+    groups: list[list[int]],
+    references: list[int],
+    min_proportion: float,
+    alternative: str,
+    tie_correct: bool,
+    per_comparison: bool,
+    verbose: int,
+) -> tuple[NDArray[np.bool_], list[dict[str, NDArray[Any]]]]: ...

@@ -18,7 +18,7 @@ from ._hotspot import (
     hotspot_modules,
 )
 from ._seacells import SeacellsParams, seacells
-from ._wilcoxon import rank_genes_groups
+from ._wilcoxon import find_specific_markers, rank_genes_groups
 
 __all__ = [
     "HotspotParams",
@@ -26,6 +26,7 @@ __all__ = [
     "ScdblfinderParams",
     "SeacellsParams",
     "bonsai",
+    "find_specific_markers",
     "hotspot_autocor",
     "hotspot_gene_cor",
     "hotspot_modules",

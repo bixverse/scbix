@@ -6,10 +6,12 @@
 
 - The `manifolds` extra needs manifolds-rs 0.10.0. `tl.umap` and `tl.tsne` give different results at the same seed, and for `tl.umap` `n_epochs=None` now means 200 epochs above 10,000 cells instead of 500.
 - The `knn` extra needs ann-search 0.8.1. `IvfIndex` with up to 200 centroids gives different results at the same seed.
+- `tl.scdblfinder` can give different cxds scores and doublet calls at the same seed. `tl.hotspot_autocor` and `tl.hotspot_gene_cor` give different results with `model="bernoulli"`, and for the other models only the far tail of the p-values changes.
 
 **Features**
 
-- `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw counts and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. Ties are always corrected.
+- `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw counts and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. Ties are corrected by default; `tie_correct=False` gives Scanpy's default.
+- `tl.find_specific_markers` tests each group against every other group separately and summarises the AUROCs and p-values per gene, to find markers that hold up against all of them.
 
 **Performance**
 
@@ -17,6 +19,7 @@
 
 **Dependencies**
 
+- bixverse-sc and bixverse-sc-data 0.15.0.
 - edge-rs 0.3.0 for the `nebula` extra; `tl.nebula` results are unchanged.
 - bonsai-rs 0.4.1 for the `bonsai` extra. Above 4,096 cells the starting tree of `tl.bonsai` can differ at the same seed.
 
