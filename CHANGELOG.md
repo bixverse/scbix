@@ -12,6 +12,7 @@
 
 - `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw counts and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. Ties are corrected by default; `tie_correct=False` gives Scanpy's default.
 - `tl.find_specific_markers` tests each group against every other group separately and summarises the AUROCs and p-values per gene, to find markers that hold up against all of them.
+- `tl.hotspot_autocor` and `tl.hotspot_gene_cor` accept counts where every cell has the same library size.
 
 **Performance**
 

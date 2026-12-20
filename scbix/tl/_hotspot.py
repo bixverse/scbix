@@ -102,11 +102,6 @@ def _kernel_args(
 ) -> tuple[Any, ...]:
     """Counts and graph in the argument order of the Rust Hotspot bindings."""
     counts, _ = _counts(adata, layer)
-    # bixverse-sc builds no depth bins when every cell has the same library
-    # size and then panics (hotspot.rs:901).
-    depth = counts.sum(axis=1)
-    if depth.min() == depth.max():
-        raise ValueError("Hotspot needs library sizes that differ between cells")
     idx, dist = _hotspot_graph(adata, neighbors_key)
     return (
         counts.data,
@@ -154,9 +149,8 @@ def hotspot_autocor(
         ``var[f"{key_added}_module"]``.
 
     Raises:
-        ValueError: If the counts are not non-negative integers, every cell
-            has the same library size, or the neighbour graph is missing or
-            has unequal neighbours per cell.
+        ValueError: If the counts are not non-negative integers, or the
+            neighbour graph is missing or has unequal neighbours per cell.
 
     References:
         DeTomaso and Yosef, Cell Systems, 2021,
@@ -256,8 +250,7 @@ def hotspot_gene_cor(
     Raises:
         ValueError: If ``hotspot_autocor`` has not run under ``key_added`` or
             ran on other cells, ``var_names`` are not unique, ``genes`` is
-            empty, has duplicates or names absent from ``var_names``, or every
-            cell has the same library size.
+            empty or has duplicates or names absent from ``var_names``.
 
     References:
         DeTomaso and Yosef, Cell Systems, 2021,

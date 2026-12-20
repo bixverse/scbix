@@ -114,19 +114,14 @@ def _constant_depth(a):
     return sparse.csr_matrix(x, dtype=np.int32)
 
 
-def test_autocor_rejects_constant_library_size(hotspot_adata):
-    # Unguarded, bixverse-sc panics (a BaseException, not an Exception).
+@pytest.mark.parametrize("model", ["danb", "normal", "bernoulli"])
+def test_constant_library_size_gives_finite_statistics(hotspot_adata, model):
     hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
-    with pytest.raises(ValueError, match="library sizes"):
-        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
-    assert "hotspot" not in hotspot_adata.uns
-
-
-def test_gene_cor_rejects_constant_library_size(hotspot_adata):
-    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
-    hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
-    with pytest.raises(ValueError, match="library sizes"):
-        sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+    params = HotspotParams(model=model)
+    sb.tl.hotspot_autocor(hotspot_adata, hotspot_params=params, verbose=False)
+    sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+    assert np.isfinite(hotspot_adata.var[["hotspot_c", "hotspot_z"]]).all(axis=None)
+    assert np.isfinite(hotspot_adata.uns["hotspot"]["gene_cor"]["z"]).all()
 
 
 def test_autocor_rejects_ragged_graph(hotspot_adata):
