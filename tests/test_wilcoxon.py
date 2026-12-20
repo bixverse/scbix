@@ -332,3 +332,164 @@ def test_logfoldchanges_csr_csc_identical_across_block_groups():
         res = a.uns["rank_genes_groups"]["logfoldchanges"]
         out[low_memory] = [res[k].tobytes() for k in res.dtype.names]
     assert out[True] == out[False]
+
+
+#########################
+# find_specific_markers #
+#########################
+
+
+@pytest.mark.parametrize("tie_correct", [True, False])
+def test_specific_markers_match_rank_genes_groups(adata, tie_correct):
+    """Each pair of groups gives what `rank_genes_groups` gives for that pair."""
+    sc = pytest.importorskip("scanpy")
+    scbix.tl.find_specific_markers(
+        adata,
+        "grp",
+        alternative="twosided",
+        tie_correct=tie_correct,
+        min_proportion=0.0,
+        per_comparison=True,
+    )
+    pairs = adata.uns["specific_markers"]["per_comparison"]
+    assert len(pairs) == 6 * adata.n_vars
+    for rival in ["a", "b", "c"]:
+        scbix.tl.rank_genes_groups(
+            adata, "grp", reference=rival, tie_correct=tie_correct, pts=True
+        )
+        for group in {"a", "b", "c"} - {rival}:
+            want = sc.get.rank_genes_groups_df(adata, group).set_index("names")
+            got = pairs[(pairs["group"] == group) & (pairs["rival"] == rival)]
+            got = got.set_index("names").loc[want.index]
+            for col in ["scores", "pvals", "pvals_adj", "logfoldchanges"]:
+                np.testing.assert_allclose(got[col], want[col], rtol=1e-6, atol=1e-12)
+            pts = adata.uns["rank_genes_groups"]["pts"].loc[want.index]
+            np.testing.assert_array_equal(got["pts"], pts[group])
+
+
+@pytest.mark.parametrize("alternative", ["greater", "less", "twosided"])
+def test_specific_markers_match_scipy(adata, alternative):
+    """AUROC and p-values agree with scipy on the layer the engine ranks."""
+    stats = pytest.importorskip("scipy.stats")
+    counts = adata.layers["counts"].toarray().astype(np.float64)
+    lognorm = np.log1p(counts / counts.sum(axis=1, keepdims=True) * 1e4)
+    lognorm = lognorm.astype(np.float32).astype(np.float64)
+    labels = adata.obs["grp"].to_numpy()
+    scbix.tl.find_specific_markers(
+        adata, "grp", alternative=alternative, per_comparison=True
+    )
+    pairs = adata.uns["specific_markers"]["per_comparison"]
+    for (group, rival), got in pairs.groupby(["group", "rival"], observed=True):
+        genes = adata.var_names.get_indexer(got["names"])
+        x, y = lognorm[labels == group][:, genes], lognorm[labels == rival][:, genes]
+        want = stats.mannwhitneyu(
+            x,
+            y,
+            method="asymptotic",
+            use_continuity=False,
+            alternative="two-sided" if alternative == "twosided" else alternative,
+        )
+        auroc = want.statistic / (len(x) * len(y))
+        np.testing.assert_allclose(got["auroc"], auroc, atol=1e-6)
+        np.testing.assert_allclose(got["pvals"], want.pvalue, rtol=1e-5)
+
+
+def test_specific_markers_summary(adata):
+    """The summary reduces the per-comparison table over the rivals."""
+    scbix.tl.find_specific_markers(adata, "grp", per_comparison=True)
+    res = adata.uns["specific_markers"]
+    pairs = res["per_comparison"]
+    for group, got in res["summary"].groupby("group", observed=True):
+        got = got.set_index("names")
+        own = pairs[pairs["group"] == group]
+        auroc = own.pivot(index="names", columns="rival", values="auroc")
+        auroc = auroc.dropna(axis=1, how="all").loc[got.index]
+        pvals = own.pivot(index="names", columns="rival", values="pvals")
+        pvals = pvals.dropna(axis=1, how="all").loc[got.index]
+        assert auroc.shape[1] == 2
+        for stat in ["median", "min", "mean", "max"]:
+            np.testing.assert_allclose(
+                got[f"{stat}_auroc"], auroc.agg(stat, axis=1), atol=1e-6
+            )
+        assert (got["worst_rival"].astype(str) == auroc.idxmin(axis=1)).all()
+        ranks = auroc.rank(ascending=False, method="min")
+        np.testing.assert_array_equal(got["min_rank"], ranks.min(axis=1))
+        np.testing.assert_array_equal(got["max_p"], pvals.max(axis=1))
+        simes = np.minimum(2 * pvals.min(axis=1), pvals.max(axis=1))
+        np.testing.assert_allclose(got["simes_p"], simes)
+
+
+def test_specific_markers_find_the_planted_block(adata):
+    scbix.tl.find_specific_markers(adata, "grp")
+    res = adata.uns["specific_markers"]
+    assert "per_comparison" not in res
+    b = res["summary"][res["summary"]["group"] == "b"]
+    top = b.nlargest(5, "min_auroc")["names"].astype(str)
+    assert set(top) <= {f"G{i}" for i in range(20)}
+
+
+@pytest.mark.parametrize("fmt", [sparse.csc_matrix, np.asarray, None])
+def test_specific_markers_do_not_depend_on_layout(adata, fmt):
+    """CSC, dense and `low_memory` CSR give the CSR result."""
+    scbix.tl.find_specific_markers(adata, "grp", per_comparison=True, key_added="csr")
+    if fmt is not None:
+        adata.layers["counts"] = fmt(adata.layers["counts"].toarray())
+    scbix.tl.find_specific_markers(
+        adata, "grp", per_comparison=True, low_memory=fmt is None
+    )
+    for table in ["summary", "per_comparison"]:
+        pd.testing.assert_frame_equal(
+            adata.uns["csr"][table], adata.uns["specific_markers"][table]
+        )
+
+
+def test_specific_markers_groups_and_missing_labels(adata):
+    """`groups` only subsets the output; unlabelled cells and categories drop out."""
+    labels = adata.obs["grp"].astype(object)
+    labels.iloc[:30] = np.nan
+    adata.obs["grp"] = pd.Categorical(labels, categories=["a", "b", "c", "unused"])
+    labelled = adata[30:].copy()
+    scbix.tl.find_specific_markers(labelled, "grp")
+    full = labelled.uns["specific_markers"]["summary"]
+    scbix.tl.find_specific_markers(adata, "grp", groups=["c"])
+    got = adata.uns["specific_markers"]["summary"]
+    pd.testing.assert_frame_equal(
+        got, full[full["group"] == "c"].reset_index(drop=True)
+    )
+
+
+def test_specific_markers_copy_and_h5ad(adata, tmp_path):
+    out = scbix.tl.find_specific_markers(adata, "grp", per_comparison=True, copy=True)
+    assert out is not None
+    assert "specific_markers" not in adata.uns
+    out.write_h5ad(tmp_path / "a.h5ad")
+    back = ad.read_h5ad(tmp_path / "a.h5ad").uns["specific_markers"]
+    for table in ["summary", "per_comparison"]:
+        pd.testing.assert_frame_equal(
+            back[table], out.uns["specific_markers"][table], check_index_type=False
+        )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"groupby": "missing"}, "not found"),
+        ({"groupby": "one"}, "two categories"),
+        ({"groupby": "solo"}, "at least 2 cells"),
+        ({"groups": ["zzz"]}, "not categories"),
+        ({"groups": []}, "at least one group"),
+        ({"min_proportion": 2.0}, "min_proportion"),
+        ({"layer": "spread", "min_proportion": 1.0}, "no gene passes"),
+    ],
+)
+def test_specific_markers_invalid_arguments(adata, kwargs, message):
+    adata.obs["one"] = "x"
+    adata.obs["solo"] = ["s"] + ["x", "y"] * 449 + ["x"]
+    # One count per cell, spread over the genes: none is in every cell of a group.
+    adata.layers["spread"] = sparse.csr_matrix(
+        (np.ones(900), np.arange(900) % adata.n_vars, np.arange(901)), adata.shape
+    )
+    kwargs = {"groupby": "grp", **kwargs}
+    with pytest.raises(ValueError, match=message):
+        scbix.tl.find_specific_markers(adata, **kwargs)
+    assert "specific_markers" not in adata.uns
