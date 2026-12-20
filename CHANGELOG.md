@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 **Fixes**
 
-- `tl.scdblfinder`, `tl.hotspot_autocor` and `tl.hotspot_gene_cor` raise `ValueError` on an all-zero count matrix. Before, scDblFinder never returned and Hotspot panicked.
+- `tl.scdblfinder`, `tl.hotspot_autocor` and `tl.hotspot_gene_cor` raise `ValueError` on an all-zero count matrix, and `tl.scdblfinder` also on an all-zero `group_by` group. Before, scDblFinder never returned and Hotspot panicked.
 - `tl.hotspot_autocor` and `tl.hotspot_gene_cor` raise `ValueError` when every cell has the same library size. Before, Hotspot panicked.
 
 ## 0.2.1
