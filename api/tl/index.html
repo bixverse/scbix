@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/profile/assets/bixverse-icon-light.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -51,7 +51,7 @@
     
       <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/bixverse/.github@v1/assets/mkdocs/bixverse.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3241,8 +3241,8 @@ Parameters and run metadata go to <code>adata.uns["scDblFinder"]</code>. With
 otherwise the function mutates <code>adata</code> and returns <code>None</code>.</p>
 <p>Set algorithm options through <code>ScdblfinderParams</code>. It uses Bixverse defaults
 and takes a <code>KnnParams</code> object through <code>knn</code>. <code>KnnParams(k=None)</code>, the
-default, keeps scDblFinder's automatic neighbour count, also when you only
-change the search method. When <code>fast_cluster=True</code> and
+default, keeps the automatic neighbour count of the Bixverse scDblFinder
+implementation, also when you only change the search method. When <code>fast_cluster=True</code> and
 <code>n_centroids=None</code>, scbix resolves the centroid count to
 <code>int(sqrt(n_cells) * 4)</code>.</p>
 <p>Set <code>group_by</code> to a column in <code>adata.obs</code> to score each sample or capture
@@ -3250,6 +3250,11 @@ independently. Groups under 50 cells are rejected and groups under 500 cells
 warn. Results retain the original observation order, cluster labels are
 prefixed with the group name, and <code>uns</code> stores per-group thresholds, rates,
 selected genes, and resolved parameters.</p>
+<p>The engine is the Rust scDblFinder implementation in <code>bixverse-sc</code>, which
+follows the approach of the R package scDblFinder. scbix is tested against the
+<code>bixverse</code> wheel, which runs the same engine, so those tests cover parameter
+handling and AnnData plumbing only. No comparison with the R package is part of
+this repository, and its scores and calls are not guaranteed to be identical.</p>
 <h2 id="seacells">SEACells<a class="headerlink" href="#seacells" title="Permanent link">&para;</a></h2>
 <p>SEACells uses the selected dense embedding in <code>adata.obsm</code>. Expression data
 is unnecessary, including when <code>adata.X</code> is <code>None</code>. A C-contiguous float32
@@ -3268,11 +3273,15 @@ neighbours. <code>use_rep</code> accepts a string or, on
 AnnData 0.13 or later, an <code>A.obsm[...]</code> accessor. Use <code>key_added</code> to store
 another fit or rerun to replace the existing output. Use <code>copy=True</code> to
 annotate a copy, including when the input is a view.</p>
+<p>The fit is the Rust SEACells implementation in <code>bixverse-sc</code>. scbix is tested
+against the <code>bixverse</code> wheel, which runs the same engine, so those tests cover
+parameter handling and AnnData plumbing only. No comparison with the original
+Python SEACells package is part of this repository.</p>
 <p>Bixverse's greedy initialisation can fail for some embeddings and metacell
 targets. A failed fit raises PyO3's <code>PanicException</code> and writes no outputs. A smaller
 target may succeed.</p>
 <h2 id="hotspot">Hotspot<a class="headerlink" href="#hotspot" title="Permanent link">&para;</a></h2>
-<p>Hotspot (DeTomaso and Yosef, 2021) scores genes for autocorrelation over the
+<p>Hotspot (<a href="https://doi.org/10.1016/j.cels.2021.04.005">DeTomaso and Yosef, 2021</a>) scores genes for autocorrelation over the
 cell neighbour graph, correlates the informative ones pairwise and clusters
 them into modules. Three steps, as in <code>bixverse.pathways</code>:</p>
 <ol>
@@ -3296,6 +3305,59 @@ step 1 (reordering is fine) or when genes of step 2 are no longer in
 and edge weights with bixverse defaults; the neighbour search fields of
 <code>bixverse.params.HotspotParams</code> are absent because the graph comes from
 scanpy.</p>
+<p><strong>Relation to YosefLab/hotspot.</strong> The method is that of the paper above, but
+scbix does not call or depend on the original
+<a href="https://github.com/YosefLab/Hotspot">YosefLab/hotspot</a> Python package
+(<code>hotspotsc</code> on PyPI). The computation is the Rust implementation in
+<code>bixverse-sc</code>, and the neighbour graph comes from <code>sc.pp.neighbors</code>.</p>
+<p><strong>Agreement with hotspotsc 1.1.3.</strong> <code>tests/test_hotspot_reference.py</code> compares
+scbix with stored hotspotsc output on a 500 cell by 1,000 gene subset of PBMC3k
+(random cells, seed 0), with the same exact 15-neighbour graph, unweighted, for
+the <code>danb</code> and <code>normal</code> models. <code>tests/reference/make_hotspot_reference.py</code>
+regenerates it. The test requires autocorrelation and gene-gene Z-scores within
+1e-3, no FDR call changing at 0.05, and identical module partitions. The
+largest differences seen were:</p>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>autocorrelation Z</th>
+<th>gene-gene Z (100 genes)</th>
+<th>FDR calls at 0.05</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>danb</code></td>
+<td>2.8e-5</td>
+<td>1.9e-5</td>
+<td>no change (599 significant)</td>
+</tr>
+<tr>
+<td><code>normal</code></td>
+<td>4.6e-5</td>
+<td>1.7e-5</td>
+<td>no change (574 significant)</td>
+</tr>
+</tbody>
+</table>
+<p>A one-off run on all of PBMC3k (2,700 cells, 11,139 genes, exact 30-neighbour
+graph, unweighted, script not part of this repository) gave Z-scores within
+2.5e-4 for both models, identical FDR calls at 0.05 and the same modules as
+hotspotsc with <code>core_only=True</code>, which scbix follows. The
+test does not cover the <code>bernoulli</code> model, because the two implementations
+disagree on it. On the same full run its Z-scores differed by up to 1.64 and 9
+of 11,139 genes crossed an FDR of 0.05. The cause is how library size is
+binned: hotspotsc cuts log10 depth with <code>pandas.qcut</code> (interpolated quantile
+edges, right-closed bins), while <code>bixverse-sc</code> takes the sorted value at each
+quantile position (left-closed bins). Giving hotspotsc the <code>bixverse-sc</code>
+binning reduced the largest Z difference to 2.4e-3. Which binning is intended
+is not settled.</p>
+<p>A graph written by <code>sc.pp.neighbors(n_neighbors=30)</code> stores 29 neighbours per
+cell. scbix uses all 29. In the one-off run hotspotsc, given the same scanpy
+graph, used 28 neighbours per cell, so the two tools can differ slightly on a
+scanpy graph even with identical settings. The size of that effect was not
+measured.</p>
 
 
 <div class="doc doc-object doc-module">
@@ -4341,7 +4403,8 @@ for detailed progress.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If the selected matrix does not contain raw integer counts.</p>
+                <p>If the selected matrix does not contain raw integer counts,
+or it or one of the groups is all zero.</p>
               </div>
             </td>
           </tr>
@@ -4601,8 +4664,9 @@ Existing outputs are replaced.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If the counts are not non-negative integers, or the
-neighbour graph is missing or has unequal neighbours per cell.</p>
+                <p>If the counts are not non-negative integers, every cell
+has the same library size, or the neighbour graph is missing or
+has unequal neighbours per cell.</p>
               </div>
             </td>
           </tr>
@@ -4612,7 +4676,8 @@ neighbour graph is missing or has unequal neighbours per cell.</p>
 
 <details class="references" open>
   <summary>References</summary>
-  <p>DeTomaso and Yosef, Cell Systems, 2021.</p>
+  <p>DeTomaso and Yosef, Cell Systems, 2021,
+doi:10.1016/j.cels.2021.04.005.</p>
 </details>
 
     </div>
@@ -4840,14 +4905,21 @@ the matrix order.</p>
             <td>
               <div class="doc-md-description">
                 <p>If <code>hotspot_autocor</code> has not run under <code>key_added</code> or
-ran on other cells, <code>var_names</code> are not unique, or <code>genes</code> is
-empty, has duplicates or names absent from <code>var_names</code>.</p>
+ran on other cells, <code>var_names</code> are not unique, <code>genes</code> is
+empty, has duplicates or names absent from <code>var_names</code>, or every
+cell has the same library size.</p>
               </div>
             </td>
           </tr>
       </tbody>
     </table>
 
+
+<details class="references" open>
+  <summary>References</summary>
+  <p>DeTomaso and Yosef, Cell Systems, 2021,
+doi:10.1016/j.cels.2021.04.005.</p>
+</details>
 
     </div>
 
@@ -5050,6 +5122,12 @@ the cells or genes changed since, <code>var_names</code> are not unique,
       </tbody>
     </table>
 
+
+<details class="references" open>
+  <summary>References</summary>
+  <p>DeTomaso and Yosef, Cell Systems, 2021,
+doi:10.1016/j.cels.2021.04.005.</p>
+</details>
 
     </div>
 
