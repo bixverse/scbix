@@ -4794,6 +4794,9 @@ all = [
 bonsai = [
     { name = "bonsai-rs", extra = ["anndata"] },
 ]
+edge = [
+    { name = "edge-rs", extra = ["anndata"], marker = "python_full_version >= '3.11'" },
+]
 knn = [
     { name = "ann-search" },
 ]
@@ -4849,14 +4852,15 @@ requires-dist = [
     { name = "anndata", specifier = ">=0.10" },
     { name = "beartype", specifier = ">=0.19" },
     { name = "bonsai-rs", extras = ["anndata"], marker = "extra == 'bonsai'", specifier = ">=0.4.1" },
-    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11' and extra == 'nebula'", specifier = ">=0.4.0" },
+    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11' and extra == 'edge'", specifier = ">=0.4.0" },
     { name = "manifolds-rs", extras = ["anndata"], marker = "extra == 'manifolds'", specifier = ">=0.10.0" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "pandas", specifier = ">=1.5" },
-    { name = "scbix", extras = ["manifolds", "nebula", "bonsai", "knn"], marker = "extra == 'all'" },
+    { name = "scbix", extras = ["edge"], marker = "extra == 'nebula'" },
+    { name = "scbix", extras = ["manifolds", "edge", "bonsai", "knn"], marker = "extra == 'all'" },
     { name = "scipy", specifier = ">=1.8" },
 ]
-provides-extras = ["all", "bonsai", "knn", "manifolds", "nebula"]
+provides-extras = ["all", "bonsai", "edge", "knn", "manifolds", "nebula"]
 
 [package.metadata.requires-dev]
 dev = [
