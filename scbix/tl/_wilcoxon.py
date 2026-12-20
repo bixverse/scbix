@@ -127,7 +127,7 @@ def rank_genes_groups(
     if not 0.0 <= min_proportion <= 1.0:
         raise ValueError("min_proportion must lie in [0, 1]")
 
-    labels = adata.obs[groupby].astype("category")
+    labels = adata.obs[groupby].astype("category").cat.remove_unused_categories()
     categories = [str(c) for c in labels.cat.categories]
     codes = labels.cat.codes.to_numpy()
     members = [np.flatnonzero(codes == i) for i in range(len(categories))]
