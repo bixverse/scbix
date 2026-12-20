@@ -32,13 +32,13 @@ Repository = "https://github.com/bixverse/scbix"
 
 [project.optional-dependencies]
 # `scbix.tl.umap` / `scbix.tl.tsne`.
-manifolds = ["manifolds-rs[anndata]>=0.7.3"]
+manifolds = ["manifolds-rs[anndata]>=0.10.0"]
 # `scbix.tl.nebula`. edge-rs needs Python >= 3.11; on 3.10 the extra installs nothing.
-nebula = ["edge-rs[anndata]>=0.2.0; python_version >= '3.11'"]
+nebula = ["edge-rs[anndata]>=0.3.0; python_version >= '3.11'"]
 # `scbix.tl.sanity` / `scbix.tl.bonsai`.
-bonsai = ["bonsai-rs[anndata]>=0.4.0"]
+bonsai = ["bonsai-rs[anndata]>=0.4.1"]
 # `scbix.knn`.
-knn = ["ann-search>=0.8.0"]
+knn = ["ann-search>=0.8.1"]
 all = ["scbix[manifolds,nebula,bonsai,knn]"]
 
 [dependency-groups]
@@ -48,10 +48,10 @@ dev = [
     "ruff>=0.9",
     "click>=8.1",
     "ty>=0.0.1",
-    "ann-search>=0.8.0",
-    "manifolds-rs[anndata]>=0.7.3",
-    "edge-rs[anndata]>=0.2.0; python_version >= '3.11'",
-    "bonsai-rs[anndata]>=0.4.0",
+    "ann-search>=0.8.1",
+    "manifolds-rs[anndata]>=0.10.0",
+    "edge-rs[anndata]>=0.3.0; python_version >= '3.11'",
+    "bonsai-rs[anndata]>=0.4.1",
     # Reference implementations for tests/test_wilcoxon.py and benchmarks/wilcoxon_dge.py.
     "scanpy>=1.13; python_version >= '3.13'",
     "illico>=0.7; python_version >= '3.13'",
@@ -62,9 +62,9 @@ docs = [
     "mkdocs-jupyter>=0.25",
     "mkdocs-material>=9.5",
     "mkdocstrings[python]>=0.27",
-    "manifolds-rs[anndata]>=0.7.3",
-    "edge-rs[anndata]>=0.2.0; python_version >= '3.11'",
-    "bonsai-rs[anndata]>=0.4.0",
+    "manifolds-rs[anndata]>=0.10.0",
+    "edge-rs[anndata]>=0.3.0; python_version >= '3.11'",
+    "bonsai-rs[anndata]>=0.4.1",
 ]
 # Executes `docs/vignettes/*.py` into their `.ipynb` twins: `dev/vignettes.py`.
 vignettes = [
@@ -76,7 +76,7 @@ vignettes = [
     "nbformat>=5.10",
     # 1.13 for the built-in `sc.pp.harmony_integrate`; it needs Python 3.13.
     "scanpy[leiden]>=1.13; python_version >= '3.13'",
-    "manifolds-rs[anndata]>=0.7.3",
+    "manifolds-rs[anndata]>=0.10.0",
 ]
 
 [tool.maturin]
