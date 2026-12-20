@@ -2,6 +2,17 @@
 
 ## 0.2.3
 
+**Features**
+
+- `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw
+  counts and writes `adata.uns[key_added]` in the layout of
+  `sc.tl.rank_genes_groups`, so `sc.get.rank_genes_groups_df` and
+  `sc.pl.rank_genes_groups*` read it. One versus rest or against a reference
+  group, Benjamini-Hochberg adjusted p-values, Scanpy's `log2` fold change.
+  Ties are always corrected; `tie_correct=False` raises. Non-integer input
+  raises. CSR counts are converted to CSC by default (`low_memory=True` skips the
+  copy and gives identical results).
+
 **Performance**
 
 - Raw counts are checked and cast to `uint32` in one parallel pass in Rust. Affects `tl.scdblfinder`, `tl.hotspot_autocor` and `tl.hotspot_gene_cor`; results are unchanged at the same seed.

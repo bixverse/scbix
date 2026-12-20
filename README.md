@@ -7,7 +7,7 @@
 
 scbix brings Rust implementations of single cell methods to AnnData, in memory
 and scanpy style: doublet detection via scDblFinder, SEACells metacells,
-Hotspot gene modules, UMAP and t-SNE from
+Hotspot gene modules, Wilcoxon marker genes, UMAP and t-SNE from
 [manifolds-rs](https://github.com/bixverse/manifolds-rs), NEBULA from
 [edge-rs](https://github.com/bixverse/edge-rs) and Sanity/Bonsai from
 [bonsai-rs](https://github.com/bixverse/bonsai-rs), with optional GPU
@@ -40,8 +40,8 @@ Prebuilt wheels exist for macOS and Linux only, on x86_64 and arm64/aarch64
 distribution on PyPI, so Windows users have to build from source (below).
 
 The base install includes NumPy, SciPy, AnnData, `tl.scdblfinder`,
-`tl.seacells` and the Hotspot tools (`tl.hotspot_autocor`,
-`tl.hotspot_gene_cor`, `tl.hotspot_modules`).
+`tl.seacells`, `tl.rank_genes_groups` and the Hotspot tools
+(`tl.hotspot_autocor`, `tl.hotspot_gene_cor`, `tl.hotspot_modules`).
 The extras pull in the sibling wheels:
 
 | extra | adds | from |

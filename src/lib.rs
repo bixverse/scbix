@@ -9,6 +9,7 @@ mod counts;
 mod doublets;
 mod hotspot;
 mod seacells;
+mod wilcoxon;
 
 /// The `_scbix` extension module.
 #[pymodule]
@@ -20,5 +21,6 @@ fn _scbix(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hotspot::hotspot_gene_cor, m)?)?;
     m.add_function(wrap_pyfunction!(hotspot::hotspot_modules, m)?)?;
     m.add_function(wrap_pyfunction!(seacells::seacells, m)?)?;
+    m.add_function(wrap_pyfunction!(wilcoxon::wilcoxon_dge, m)?)?;
     Ok(())
 }
