@@ -39,11 +39,14 @@ def _rep_key(use_rep: RepRef) -> str:
     return use_rep.k
 
 
-def _counts(adata: AnnData, layer: str | None) -> tuple[CountMatrix, tuple[str, ...]]:
+def _counts(
+    adata: AnnData, layer: str | None, *, cast: bool = True
+) -> tuple[CountMatrix, tuple[str, ...]]:
     """Resolve AnnData counts to canonical uint32 CSR or CSC.
 
     The input is never changed. Canonical uint32 input comes back with its
-    buffers shared; anything else is copied once.
+    buffers shared; anything else is copied once. With ``cast=False`` canonical
+    input of any dtype Rust reads is checked and comes back as it is.
     """
     if adata.isbacked:
         raise ValueError("counts require an in-memory AnnData object")
@@ -98,6 +101,9 @@ def _counts(adata: AnnData, layer: str | None) -> tuple[CountMatrix, tuple[str, 
             raise ValueError("invalid compressed sparse count buffers")
         constructor = sparse.csr_matrix if matrix.format == "csr" else sparse.csc_matrix
         if matrix.has_canonical_format:
+            if not cast and matrix.data.dtype in _RUST_COUNT_DTYPES:
+                _scbix.check_counts(matrix.data)
+                return matrix, genes
             data = _checked_counts(matrix.data)
             if data is matrix.data:
                 return matrix, genes

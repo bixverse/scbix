@@ -101,7 +101,7 @@ def rank_genes_groups(
     Counterpart of ``scanpy.tl.rank_genes_groups(method="wilcoxon")``, and the
     result in ``adata.uns[key_added]`` is read by ``scanpy.get`` and
     ``scanpy.pl.rank_genes_groups*``. The count buffers are borrowed, not
-    copied, when they are canonical uint32 CSR or CSC: do not mutate ``adata``
+    copied, when they are canonical CSR or CSC: do not mutate ``adata``
     during the call.
 
     Differences from Scanpy:
@@ -165,7 +165,7 @@ def rank_genes_groups(
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
     _check_raw_counts(adata, _layer_key(layer))
-    matrix, genes = _counts(adata, _layer_key(layer))
+    matrix, genes = _counts(adata, _layer_key(layer), cast=False)
     # Label the tested groups in order, then the reference, then other cells.
     # Against the rest those others count, unlabelled ones too, as in Scanpy.
     tested = [*selected, *([reference] if reference != "rest" else [])]
@@ -197,7 +197,7 @@ def rank_genes_groups(
         return np.rec.fromarrays(list(values.astype(dtype)), names=selected)
 
     names = np.rec.fromarrays(
-        list(np.asarray(genes, dtype="U50")[order]), names=selected
+        list(np.asarray(genes, dtype=object)[order]), names=selected
     )
     out: dict = {
         "params": {

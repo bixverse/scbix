@@ -15,6 +15,7 @@ use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1, ndarray::Array2};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyDict};
 use rayon::prelude::*;
 
+use crate::counts::CountValues;
 use crate::mann_whitney::{Against, Counts, STORE_TARGET, test_groups};
 
 /// Cells per partial sum in [`label_log_sums`].
@@ -214,7 +215,7 @@ fn label_cells(members: &[&[usize]], n_cells: usize) -> (Vec<usize>, Vec<usize>)
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn wilcoxon_dge<'py>(
     py: Python<'py>,
-    data: PyReadonlyArray1<'py, u32>,
+    data: CountValues<'py>,
     indices: PyReadonlyArray1<'py, i32>,
     indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
@@ -226,13 +227,7 @@ pub(crate) fn wilcoxon_dge<'py>(
     tie_correct: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let indptr = offsets(&indptr)?;
-    let counts = Counts {
-        values: data.as_slice()?,
-        indices: indices.as_slice()?,
-        indptr: &indptr,
-        is_csr,
-        shape,
-    };
+    let indices = indices.as_slice()?;
     let labels = labels.as_slice()?;
     let against = if reference {
         Against::Reference(n_groups)
@@ -243,17 +238,36 @@ pub(crate) fn wilcoxon_dge<'py>(
     for &label in labels {
         sizes[label as usize] += 1;
     }
-    let tables = py.detach(|| {
-        test_groups(
-            &counts,
-            labels,
-            &sizes,
-            n_groups,
-            against,
-            min_proportion,
-            tie_correct,
-        )
-    });
+    // One kernel per count type, so AnnData's floats are read in place.
+    macro_rules! run {
+        ($values:expr) => {{
+            let counts = Counts {
+                values: $values.as_slice()?,
+                indices,
+                indptr: &indptr,
+                is_csr,
+                shape,
+            };
+            py.detach(|| {
+                test_groups(
+                    &counts,
+                    labels,
+                    &sizes,
+                    n_groups,
+                    against,
+                    min_proportion,
+                    tie_correct,
+                )
+            })
+        }};
+    }
+    let tables = match &data {
+        CountValues::F32(v) => run!(v),
+        CountValues::F64(v) => run!(v),
+        CountValues::I32(v) => run!(v),
+        CountValues::I64(v) => run!(v),
+        CountValues::U32(v) => run!(v),
+    };
 
     let out = PyDict::new(py);
     out.set_item("lfc", tables.lfc.into_pyarray(py))?;

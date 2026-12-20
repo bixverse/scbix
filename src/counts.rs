@@ -23,6 +23,8 @@ pub(crate) enum CountValues<'py> {
     I32(PyReadonlyArray1<'py, i32>),
     /// `int64` values
     I64(PyReadonlyArray1<'py, i64>),
+    /// `uint32` values
+    U32(PyReadonlyArray1<'py, u32>),
 }
 
 /// Cast counts to `u32`, rejecting any value the cast would change.
@@ -59,6 +61,24 @@ where
         })
         .reduce(|| (true, 0), |a, b| (a.0 & b.0, a.1 | b.1));
 
+    verdict(values, lossless, bits).map(|()| out)
+}
+
+/// Why counts are rejected, if they are.
+///
+/// ### Params
+///
+/// * `values` - Stored counts
+/// * `lossless` - Every value survives the cast to `u32`
+/// * `bits` - The cast values or-ed together
+///
+/// ### Returns
+///
+/// `Ok`, or the reason the counts were rejected.
+fn verdict<T>(values: &[T], lossless: bool, bits: u32) -> Result<(), &'static str>
+where
+    T: AsPrimitive<f64> + Send + Sync,
+{
     if !lossless {
         let is_integer = |&v: &T| {
             let v: f64 = v.as_();
@@ -75,7 +95,62 @@ where
     if bits == 0 {
         return Err("the selected count matrix is all zero");
     }
-    Ok(out)
+    Ok(())
+}
+
+/// Check counts as [`cast_counts`] does, without the copy.
+///
+/// ### Params
+///
+/// * `values` - Stored counts
+///
+/// ### Returns
+///
+/// `Ok`, or the reason the counts were rejected.
+fn validate_counts<T>(values: &[T]) -> Result<(), &'static str>
+where
+    T: AsPrimitive<f64> + Send + Sync,
+{
+    let (lossless, bits) = values
+        .par_chunks(CHUNK_SIZE)
+        .map(|values| {
+            values.iter().fold((true, 0u32), |(lossless, bits), &v| {
+                let v: f64 = v.as_();
+                let cast = v as u32;
+                (lossless & (f64::from(cast) == v), bits | cast)
+            })
+        })
+        .reduce(|| (true, 0), |a, b| (a.0 & b.0, a.1 | b.1));
+    verdict(values, lossless, bits)
+}
+
+/// Check stored counts without casting them.
+///
+/// ### Params
+///
+/// * `values` - C-contiguous stored counts
+///
+/// ### Returns
+///
+/// `None`, or a `ValueError` as [`counts_to_u32`] raises.
+#[pyfunction]
+pub(crate) fn check_counts(py: Python<'_>, values: CountValues<'_>) -> PyResult<()> {
+    /// Check one borrowed array with the GIL released.
+    fn run<T>(py: Python<'_>, values: &PyReadonlyArray1<'_, T>) -> PyResult<()>
+    where
+        T: numpy::Element + AsPrimitive<f64> + Send + Sync,
+    {
+        let values = values.as_slice()?;
+        py.detach(|| validate_counts(values))
+            .map_err(PyValueError::new_err)
+    }
+    match &values {
+        CountValues::F32(v) => run(py, v),
+        CountValues::F64(v) => run(py, v),
+        CountValues::I32(v) => run(py, v),
+        CountValues::I64(v) => run(py, v),
+        CountValues::U32(v) => run(py, v),
+    }
 }
 
 /// Check stored counts and cast them to `uint32`.
@@ -107,6 +182,7 @@ pub(crate) fn counts_to_u32<'py>(
         CountValues::F64(v) => run(py, v),
         CountValues::I32(v) => run(py, v),
         CountValues::I64(v) => run(py, v),
+        CountValues::U32(v) => run(py, v),
     }?;
     Ok(out.into_pyarray(py))
 }

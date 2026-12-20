@@ -13,6 +13,7 @@ use std::ops::Range;
 
 use bixverse_core::core::math::stats::{p_adjust_fdr, z_scores_to_pval};
 use bixverse_sc_data::store::chunk::norm_value;
+use num_traits::AsPrimitive;
 use numpy::ndarray::Array2;
 use rayon::prelude::*;
 
@@ -30,10 +31,9 @@ const TABLE_COUNTS: usize = 8;
 /// Borrowed compressed sparse counts over `(cells, genes)`.
 ///
 /// Indices are sorted and unique per run. Stored zeros are allowed.
-#[derive(Clone, Copy)]
-pub(crate) struct Counts<'a> {
-    /// Stored counts.
-    pub values: &'a [u32],
+pub(crate) struct Counts<'a, T> {
+    /// Stored counts, non-negative integers in any type.
+    pub values: &'a [T],
     /// Gene of each count for CSR, cell for CSC.
     pub indices: &'a [i32],
     /// Run offsets.
@@ -126,7 +126,7 @@ impl LogNorm {
     /// ### Returns
     ///
     /// The normaliser.
-    fn new(counts: &Counts, labels: Labels) -> Self {
+    fn new<T: AsPrimitive<f32> + Sync>(counts: &Counts<T>, labels: Labels) -> Self {
         let n_cells = counts.shape.0;
         let library: Vec<f32> = if counts.is_csr {
             counts
@@ -135,13 +135,13 @@ impl LogNorm {
                 .enumerate()
                 .map(|(cell, w)| {
                     let row = if labels.used(cell) { w[0]..w[1] } else { 0..0 };
-                    counts.values[row].iter().map(|&v| v as f32).sum()
+                    counts.values[row].iter().map(|&v| v.as_()).sum()
                 })
                 .collect()
         } else {
             let mut library = vec![0.0f32; n_cells];
             for (&cell, &v) in counts.indices.iter().zip(counts.values) {
-                library[cell as usize] += v as f32;
+                library[cell as usize] += v.as_();
             }
             library
         };
@@ -161,12 +161,11 @@ impl LogNorm {
 
     /// The normalised value of a non-zero count.
     #[inline]
-    fn value(&self, cell: usize, count: u32) -> f32 {
-        let count = count as usize;
-        if count <= TABLE_COUNTS {
-            self.table[cell * TABLE_COUNTS + count - 1]
+    fn value(&self, cell: usize, count: f32) -> f32 {
+        if count <= TABLE_COUNTS as f32 {
+            self.table[cell * TABLE_COUNTS + count as usize - 1]
         } else {
-            norm_value(count as f32, self.library[cell], STORE_TARGET)
+            norm_value(count, self.library[cell], STORE_TARGET)
         }
     }
 }
@@ -438,7 +437,7 @@ fn plan_batches(gene_nnz: &[usize]) -> Vec<Range<usize>> {
 }
 
 /// Stored counts per gene over the used cells of CSR counts.
-fn csr_gene_nnz(counts: &Counts, labels: Labels) -> Vec<usize> {
+fn csr_gene_nnz<T: Sync>(counts: &Counts<T>, labels: Labels) -> Vec<usize> {
     let (n_cells, n_genes) = counts.shape;
     let chunk = n_cells.div_ceil(rayon::current_num_threads() * 4).max(1);
     (0..n_cells)
@@ -469,7 +468,7 @@ fn csr_gene_nnz(counts: &Counts, labels: Labels) -> Vec<usize> {
 /// ### Returns
 ///
 /// Row-major `(n_cells, n_batches + 1)`.
-fn csr_spans(counts: &Counts, labels: Labels, batches: &[Range<usize>]) -> Vec<u32> {
+fn csr_spans<T: Sync>(counts: &Counts<T>, labels: Labels, batches: &[Range<usize>]) -> Vec<u32> {
     let width = batches.len() + 1;
     let mut spans = vec![0u32; counts.shape.0 * width];
     spans
@@ -505,8 +504,8 @@ fn csr_spans(counts: &Counts, labels: Labels, batches: &[Range<usize>]) -> Vec<u
 /// ### Returns
 ///
 /// The results of every group.
-pub(crate) fn test_groups(
-    counts: &Counts,
+pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
+    counts: &Counts<T>,
     labels: &[u32],
     sizes: &[usize],
     n_groups: usize,
@@ -570,12 +569,12 @@ pub(crate) fn test_groups(
                         let row = counts.indptr[cell];
                         let span = &spans[cell * width + b..];
                         for k in row + span[0] as usize..row + span[1] as usize {
-                            if counts.values[k] == 0 {
+                            let count = counts.values[k].as_();
+                            if count == 0.0 {
                                 continue;
                             }
                             let end = &mut ends[counts.indices[k] as usize - genes.start];
-                            entries[*end] =
-                                pack(norm.value(cell, counts.values[k]), labels.of[cell]);
+                            entries[*end] = pack(norm.value(cell, count), labels.of[cell]);
                             *end += 1;
                         }
                     }
@@ -587,9 +586,9 @@ pub(crate) fn test_groups(
                         entries.clear();
                         for k in counts.indptr[gene]..counts.indptr[gene + 1] {
                             let cell = counts.indices[k] as usize;
-                            if labels.used(cell) && counts.values[k] > 0 {
-                                let value = norm.value(cell, counts.values[k]);
-                                entries.push(pack(value, labels.of[cell]));
+                            let count = counts.values[k].as_();
+                            if labels.used(cell) && count > 0.0 {
+                                entries.push(pack(norm.value(cell, count), labels.of[cell]));
                             }
                         }
                         sweep.gene(entries, n_groups, &mut out);

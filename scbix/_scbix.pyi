@@ -7,6 +7,9 @@ from numpy.typing import NDArray
 
 __version__: str
 
+def check_counts(
+    values: NDArray[np.float32 | np.float64 | np.int32 | np.int64 | np.uint32],
+) -> None: ...
 def counts_to_u32(
     values: NDArray[np.float32 | np.float64 | np.int32 | np.int64],
 ) -> NDArray[np.uint32]: ...
@@ -75,7 +78,7 @@ class _WilcoxonResult(TypedDict):
     pvals_adj: NDArray[np.float64]
 
 def wilcoxon_dge(
-    data: NDArray[np.uint32],
+    data: NDArray[np.float32 | np.float64 | np.int32 | np.int64 | np.uint32],
     indices: NDArray[np.int32],
     indptr: NDArray[np.int64],
     shape: tuple[int, int],

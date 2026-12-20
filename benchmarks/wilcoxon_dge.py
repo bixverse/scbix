@@ -14,8 +14,7 @@ is recorded before and after but includes the benchmark's own threads. Run it
 on a machine with no other heavy jobs.
 
     python -m benchmarks.wilcoxon_dge --cells 50000 --genes 10000 \\
-        --threads 1 --threads 4 --threads 8 --threads 16 --repeat 5 \\
-        --output results.json
+        --threads 8 --repeat 5 --output results.json
 
 `--data counts.h5ad --group-key sample` times a real matrix of raw counts in `X`
 instead.
@@ -296,7 +295,7 @@ def versions() -> dict[str, str]:
     help="h5ad with raw counts in X, instead of simulating.",
 )
 @click.option("--group-key", help="obs column with the groups of --data.")
-@click.option("--threads", multiple=True, type=int, default=(1, 4), show_default=True)
+@click.option("--threads", multiple=True, type=int, default=(8,), show_default=True)
 @click.option("--variant", "variants", multiple=True, type=click.Choice(list(VARIANTS)))
 @click.option("--path", "paths", multiple=True, type=click.Choice(PATHS))
 @click.option("--repeat", default=5, show_default=True, help="Warm calls per variant.")
