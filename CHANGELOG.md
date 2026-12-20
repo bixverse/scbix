@@ -21,7 +21,7 @@
 **Dependencies**
 
 - bixverse-sc and bixverse-sc-data 0.15.0.
-- edge-rs 0.3.0 for the `nebula` extra; `tl.nebula` results are unchanged.
+- edge-rs 0.4.0 for the `nebula` extra; `tl.nebula` results are unchanged.
 - bonsai-rs 0.4.1 for the `bonsai` extra. Above 4,096 cells the starting tree of `tl.bonsai` can differ at the same seed.
 
 ## 0.2.2

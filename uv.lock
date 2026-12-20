@@ -915,7 +915,7 @@ wheels = [
 
 [[package]]
 name = "edge-rs"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beartype" },
@@ -924,10 +924,10 @@ dependencies = [
     { name = "polars" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/62/b06b731db8cc2a53e975b76920030e127a0a0bec5f8006a86b82956579f4/edge_rs-0.3.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:ce523ff00653bbad0f6a2283cde52f1879550380a78f15ea99c62bb3f877faca", size = 13666548, upload-time = "2026-12-10T10:58:01.012Z" },
-    { url = "https://files.pythonhosted.org/packages/15/ff/000fba2b7c80f9e0ed4f18282435589771b286a9ed6cd2fa4f702802afa1/edge_rs-0.3.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:32bec05f344bad11af06ba2047a672cf0aa565a9602d2884727528627d6e1e7c", size = 12769168, upload-time = "2026-12-10T10:58:04.082Z" },
-    { url = "https://files.pythonhosted.org/packages/d4/6d/32826b9d26e52c8289df18e3a99d84653f15d93d9390a9a4907df9e2e3d2/edge_rs-0.3.0-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:123c4f1287711dcbdaab62106cc9c176321cad617c79a02d8b872e31678a9051", size = 13560947, upload-time = "2026-12-10T10:58:06.893Z" },
-    { url = "https://files.pythonhosted.org/packages/77/d3/828f7849293f5f360240411f4133a2c9f9aea383fa63938bd04695ad6c06/edge_rs-0.3.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a33f569ac17d258714a43063e6e1e5d2f1419cb926c85a3d4ac96e9e33bdab2d", size = 14558026, upload-time = "2026-12-10T10:58:10.544Z" },
+    { url = "https://files.pythonhosted.org/packages/81/a4/14924134e83dc84ee743abcf4280ebc75d03842a5eb965ff5d82b378bf53/edge_rs-0.4.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:2177e01c523ee6056f6e11e9182aa40d955b40b01f09ac9c07ee873f933fbcaa", size = 13708699, upload-time = "2026-12-20T17:44:58.461Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/30/bd8113d3673cf5c93abcc4b0a152790a2236b296ae229d5eaf7793ca268c/edge_rs-0.4.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:18e4430bc79804251f859af5ddcfebfc39fe8f655ed61a63658f3ecd8c34e1f5", size = 12771503, upload-time = "2026-12-20T17:45:01.277Z" },
+    { url = "https://files.pythonhosted.org/packages/24/e1/b78aa63ee2d38c0761581bd6603ea280ccaff7dfa923b175242c989e4433/edge_rs-0.4.0-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:60ecf46d72e5659480380cb01ebcad96d564b3716dd4c3a0e161ea1a9b854989", size = 13563247, upload-time = "2026-12-20T17:45:04.341Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/81/1540436377f663c23cc756179693f64f998727a89cf139606997e3c1e5e8/edge_rs-0.4.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:612a9fb9bb4ec4fd3bed48911de770108c04c025b6ea666269c258aedfbc2f44", size = 14560327, upload-time = "2026-12-20T17:45:07.59Z" },
 ]
 
 [package.optional-dependencies]
@@ -4849,7 +4849,7 @@ requires-dist = [
     { name = "anndata", specifier = ">=0.10" },
     { name = "beartype", specifier = ">=0.19" },
     { name = "bonsai-rs", extras = ["anndata"], marker = "extra == 'bonsai'", specifier = ">=0.4.1" },
-    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11' and extra == 'nebula'", specifier = ">=0.3.0" },
+    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11' and extra == 'nebula'", specifier = ">=0.4.0" },
     { name = "manifolds-rs", extras = ["anndata"], marker = "extra == 'manifolds'", specifier = ">=0.10.0" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "pandas", specifier = ">=1.5" },
@@ -4863,7 +4863,7 @@ dev = [
     { name = "ann-search", specifier = ">=0.8.1" },
     { name = "bonsai-rs", extras = ["anndata"], specifier = ">=0.4.1" },
     { name = "click", specifier = ">=8.1" },
-    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.3.0" },
+    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.4.0" },
     { name = "illico", marker = "python_full_version >= '3.13'", specifier = ">=0.7" },
     { name = "manifolds-rs", extras = ["anndata"], specifier = ">=0.10.0" },
     { name = "maturin", specifier = ">=1.15,<2.0" },
@@ -4874,7 +4874,7 @@ dev = [
 ]
 docs = [
     { name = "bonsai-rs", extras = ["anndata"], specifier = ">=0.4.1" },
-    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.3.0" },
+    { name = "edge-rs", extras = ["anndata"], marker = "python_full_version >= '3.11'", specifier = ">=0.4.0" },
     { name = "manifolds-rs", extras = ["anndata"], specifier = ">=0.10.0" },
     { name = "mkdocs", specifier = ">=1.6" },
     { name = "mkdocs-jupyter", specifier = ">=0.25" },

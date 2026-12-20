@@ -34,7 +34,7 @@ Repository = "https://github.com/bixverse/scbix"
 # `scbix.tl.umap` / `scbix.tl.tsne`.
 manifolds = ["manifolds-rs[anndata]>=0.10.0"]
 # `scbix.tl.nebula`. edge-rs needs Python >= 3.11; on 3.10 the extra installs nothing.
-nebula = ["edge-rs[anndata]>=0.3.0; python_version >= '3.11'"]
+nebula = ["edge-rs[anndata]>=0.4.0; python_version >= '3.11'"]
 # `scbix.tl.sanity` / `scbix.tl.bonsai`.
 bonsai = ["bonsai-rs[anndata]>=0.4.1"]
 # `scbix.knn`.
@@ -50,7 +50,7 @@ dev = [
     "ty>=0.0.1",
     "ann-search>=0.8.1",
     "manifolds-rs[anndata]>=0.10.0",
-    "edge-rs[anndata]>=0.3.0; python_version >= '3.11'",
+    "edge-rs[anndata]>=0.4.0; python_version >= '3.11'",
     "bonsai-rs[anndata]>=0.4.1",
     # Reference implementations for tests/test_wilcoxon.py and benchmarks/wilcoxon_dge.py.
     "scanpy>=1.13; python_version >= '3.13'",
@@ -63,7 +63,7 @@ docs = [
     "mkdocs-material>=9.5",
     "mkdocstrings[python]>=0.27",
     "manifolds-rs[anndata]>=0.10.0",
-    "edge-rs[anndata]>=0.3.0; python_version >= '3.11'",
+    "edge-rs[anndata]>=0.4.0; python_version >= '3.11'",
     "bonsai-rs[anndata]>=0.4.1",
 ]
 # Executes `docs/vignettes/*.py` into their `.ipynb` twins: `dev/vignettes.py`.
