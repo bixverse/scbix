@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+**Performance**
+
+- Raw counts are checked and cast to `uint32` in one parallel pass in Rust. Affects `tl.scdblfinder`, `tl.hotspot_autocor` and `tl.hotspot_gene_cor`; results are unchanged at the same seed.
+
 ## 0.2.2
 
 **Fixes**
