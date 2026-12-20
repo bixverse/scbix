@@ -17,8 +17,8 @@ next to itself:
 - `hotspot_reference.json`: versions, seed and settings
 
 The Bernoulli model is left out on purpose. hotspotsc and bixverse-sc bin library
-size differently (`pd.qcut` against a sorted-value cut), so they disagree by design
-(see audit notes); only danb and normal are expected to agree.
+size differently (`pd.qcut` against a sorted-value cut) and which binning is intended
+is not settled; only danb and normal are expected to agree.
 """
 
 # %% Imports

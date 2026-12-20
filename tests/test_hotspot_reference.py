@@ -4,7 +4,7 @@
 subset with the same exact kNN graph scbix reads, and stores its autocorrelation,
 gene-gene Z and module labels. These tests compare scbix with those files and never
 import hotspotsc. Bernoulli is not covered: the two implementations bin library size
-differently, so they disagree by design.
+differently, and which binning is intended is not settled.
 """
 
 # %% Imports
