@@ -1,8 +1,8 @@
 # %% [markdown]
 # # Wilcoxon marker genes
 #
-# `sb.tl.rank_genes_groups` runs the bixverse Rust Wilcoxon (Mann-Whitney U)
-# engine and writes its result to `adata.uns["rank_genes_groups"]` in the shape
+# `sb.tl.rank_genes_groups` runs a Wilcoxon (Mann-Whitney U) test in
+# Rust and writes its result to `adata.uns["rank_genes_groups"]` in the shape
 # `sc.tl.rank_genes_groups` uses, so `sc.get.rank_genes_groups_df` and
 # `sc.pl.rank_genes_groups*` read it unchanged.
 #
@@ -47,8 +47,6 @@ adata.obs["leiden"] = work.obs["leiden"]
 # ## One versus rest
 #
 # `layer="counts"` is the default. Unlisted groups stay in the "rest" cells.
-# CSR counts are converted to CSC first because the test reads gene by gene;
-# `low_memory=True` skips the copy and gives identical results, more slowly.
 
 # %%
 sb.tl.rank_genes_groups(adata, "leiden", pts=True)

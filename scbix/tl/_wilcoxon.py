@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import sys
-import time
 from typing import Literal
 
 import numpy as np
@@ -95,13 +92,11 @@ def rank_genes_groups(
     tie_correct: bool = True,
     corr_method: Literal["benjamini-hochberg"] = "benjamini-hochberg",
     min_proportion: float = 0.0,
-    low_memory: bool = False,
     pts: bool = False,
     key_added: str = "rank_genes_groups",
     copy: bool = False,
-    verbose: bool | int = False,
 ) -> AnnData | None:
-    """Rank genes per group with the Bixverse Wilcoxon (Mann-Whitney U) test.
+    """Rank genes per group with the Wilcoxon (Mann-Whitney U) test.
 
     Counterpart of ``scanpy.tl.rank_genes_groups(method="wilcoxon")``, and the
     result in ``adata.uns[key_added]`` is read by ``scanpy.get`` and
@@ -109,7 +104,7 @@ def rank_genes_groups(
     copied, when they are canonical uint32 CSR or CSC: do not mutate ``adata``
     during the call.
 
-    Differences from Scanpy, all inherited from the Rust engine:
+    Differences from Scanpy:
 
     * Ranks are taken on ``ln1p(count / library_size * 1e4)`` derived from the
       raw counts, so pass raw integer counts, not ``X`` after ``log1p``. This
@@ -137,19 +132,10 @@ def rank_genes_groups(
         corr_method: Multiple-testing correction, Benjamini-Hochberg only.
         min_proportion: Test only genes expressed in at least this fraction of
             the group or the comparison cells. ``0.0`` tests every gene.
-        low_memory: By default CSR counts are converted to CSC first, because
-            the one-vs-rest test reads gene by gene and is 2 to 4 times faster on
-            CSC from 4 threads up. The copy needs about 8 bytes per stored count
-            on top of the input (roughly 440 MiB for 57 million counts). Set
-            ``True`` to skip it and read the CSR counts as they are. The results
-            are identical either way. Against a reference group the test reads
-            cell by cell, so the flag has no effect there.
         pts: Also store ``pts`` and ``pts_rest``, the fractions of expressing
             cells, as data frames.
         key_added: Key in ``adata.uns``.
         copy: Return a modified copy instead of mutating ``adata``.
-        verbose: ``False``/``0`` for silent, ``True``/``1`` for progress, or ``2``
-            for detailed progress.
 
     Returns:
         ``None`` when ``copy=False``; otherwise the modified AnnData copy.
@@ -178,65 +164,36 @@ def rank_genes_groups(
     if not selected or small:
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
-    timing = os.environ.get("SCBIX_TIMING") is not None
-    start = time.perf_counter()
     _check_raw_counts(adata, _layer_key(layer))
     matrix, genes = _counts(adata, _layer_key(layer))
-    validate_s = time.perf_counter() - start
-    start = time.perf_counter()
-    if not low_memory and reference == "rest" and matrix.format == "csr":
-        matrix = matrix.tocsc()
-    convert_s = time.perf_counter() - start
-    start = time.perf_counter()
-    if reference == "rest":
-        # One pass over every category, so "rest" is every other cell. Cells
-        # without a label are an extra untested group: Scanpy keeps them in "rest".
-        unlabelled = np.flatnonzero(codes < 0)
-        every = [*members, *([unlabelled] if unlabelled.size else [])]
-        res = _scbix.wilcoxon_dge(
-            matrix.data,
-            matrix.indices.astype(np.int32, copy=False),
-            matrix.indptr.astype(np.int64, copy=False),
-            matrix.shape,
-            matrix.format == "csr",
-            [m.tolist() for m in every],
-            None,
-            min_proportion,
-            tie_correct,
-            int(verbose),
-        )
-        rows = [categories.index(g) for g in selected]
-    else:
-        res = _scbix.wilcoxon_dge(
-            matrix.data,
-            matrix.indices.astype(np.int32, copy=False),
-            matrix.indptr.astype(np.int64, copy=False),
-            matrix.shape,
-            matrix.format == "csr",
-            [members[categories.index(g)].tolist() for g in selected],
-            members[categories.index(reference)].tolist(),
-            min_proportion,
-            tie_correct,
-            int(verbose),
-        )
-        rows = list(range(len(selected)))
-
-    if timing:  # opt-in stage timer for benchmarks; Rust prints its own stages
-        print(
-            f"scbix-timing validate_s={validate_s:.4f} convert_s={convert_s:.4f} "
-            f"call_s={time.perf_counter() - start:.4f}",
-            file=sys.stderr,
-        )
+    # Label the tested groups in order, then the reference, then other cells.
+    # Against the rest those others count, unlabelled ones too, as in Scanpy.
+    tested = [*selected, *([reference] if reference != "rest" else [])]
+    labels = np.full(len(codes), len(tested), dtype=np.uint32)
+    for label, group in enumerate(tested):
+        labels[members[categories.index(group)]] = label
+    res = _scbix.wilcoxon_dge(
+        matrix.data,
+        matrix.indices.astype(np.int32, copy=False),
+        matrix.indptr.astype(np.int64, copy=False),
+        matrix.shape,
+        matrix.format == "csr",
+        labels,
+        len(selected),
+        reference != "rest",
+        min_proportion,
+        tie_correct,
+    )
 
     # Scanpy orders genes by descending score; untested genes (NaN) go last.
-    scores = res["scores"][rows]
+    scores = res["scores"]
     order = np.argsort(-np.nan_to_num(scores, nan=-np.inf), axis=1, kind="stable")
     order = order[:, :n_genes]
 
     def table(
         name: Literal["scores", "pvals", "pvals_adj", "lfc"], dtype: str
     ) -> np.ndarray:
-        values = np.take_along_axis(res[name][rows], order, axis=1)
+        values = np.take_along_axis(res[name], order, axis=1)
         return np.rec.fromarrays(list(values.astype(dtype)), names=selected)
 
     names = np.rec.fromarrays(
@@ -260,9 +217,7 @@ def rank_genes_groups(
     }
     if pts:
         for name in ("pts", "pts_rest"):
-            out[name] = pd.DataFrame(
-                res[name][rows].T, index=list(genes), columns=selected
-            )
+            out[name] = pd.DataFrame(res[name].T, index=list(genes), columns=selected)
 
     adata = adata.copy() if copy else adata
     adata.uns[key_added] = out
@@ -321,8 +276,10 @@ def find_specific_markers(
             ``logfoldchanges`` (Scanpy's definition), ``pvals``, ``pvals_adj``,
             ``pts`` and ``pts_rival``. It grows with the square of the number of
             groups.
-        low_memory: Skip the CSC copy of CSR counts, as in
-            :func:`rank_genes_groups`. The results are identical.
+        low_memory: The test reads gene by gene, so by default CSR counts are
+            transposed once and the transpose is held for the call, about 12 bytes
+            per stored count on top of the input. ``True`` transposes block by
+            block instead, which is slower. The results are identical.
         key_added: Key in ``adata.uns``.
         copy: Return a modified copy instead of mutating ``adata``.
         verbose: ``False``/``0`` for silent, ``True``/``1`` for progress, or ``2``
@@ -357,8 +314,6 @@ def find_specific_markers(
 
     _check_raw_counts(adata, _layer_key(layer))
     matrix, genes = _counts(adata, _layer_key(layer))
-    if not low_memory and matrix.format == "csr":
-        matrix = matrix.tocsc()
     references = [categories.index(g) for g in selected]
     keep, arms = _scbix.specific_markers(
         matrix.data,
@@ -372,6 +327,7 @@ def find_specific_markers(
         alternative,
         tie_correct,
         per_comparison,
+        not low_memory,
         int(verbose),
     )
     if not keep.any():

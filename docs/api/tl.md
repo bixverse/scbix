@@ -204,12 +204,12 @@ measured.
 
 ## rank_genes_groups
 
-Wilcoxon (Mann-Whitney U) marker genes from bixverse, in the layout of
+Wilcoxon (Mann-Whitney U) marker genes, in the layout of
 `scanpy.tl.rank_genes_groups(method="wilcoxon")`. It takes raw integer counts
 and ranks the log1p CP10k values it derives itself, and raises on non-integer input. Ties
 are corrected by default; `tie_correct=False` gives Scanpy's default. `logfoldchanges` is Scanpy's `log2` fold change, taken
-over the same log1p CP10k values. CSR counts are converted to CSC first, which
-is faster; `low_memory=True` skips that copy. See the
+over the same log1p CP10k values. CSR and CSC counts give
+identical results. See the
 [vignette](../vignettes/wilcoxon_dge.ipynb) for the comparison with Scanpy.
 
 ::: scbix.tl.rank_genes_groups

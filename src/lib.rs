@@ -8,6 +8,7 @@ use pyo3::prelude::*;
 mod counts;
 mod doublets;
 mod hotspot;
+mod mann_whitney;
 mod seacells;
 mod wilcoxon;
 

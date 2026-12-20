@@ -243,21 +243,38 @@ def test_rejects_log_normalised_input(adata, fmt):
 
 
 @pytest.mark.parametrize("reference", ["rest", "a"])
-def test_csc_conversion_is_exact(adata, reference):
-    """`low_memory` only changes speed and memory: every stored value is identical."""
+@pytest.mark.parametrize("min_proportion", [0.0, 0.3])
+def test_layouts_give_identical_results(adata, reference, min_proportion):
+    """CSR and CSC counts give the same value in every stored field."""
     out = {}
-    for low_memory in (True, False):
+    for fmt in ("csr", "csc"):
+        adata.layers["counts"] = adata.layers["counts"].asformat(fmt)
         scbix.tl.rank_genes_groups(
-            adata, "grp", reference=reference, low_memory=low_memory, pts=True
+            adata, "grp", reference=reference, min_proportion=min_proportion, pts=True
         )
-        out[low_memory] = adata.uns["rank_genes_groups"]
+        out[fmt] = adata.uns["rank_genes_groups"]
     for field in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
-        for group in out[True][field].dtype.names:
+        for group in out["csr"][field].dtype.names:
             np.testing.assert_array_equal(
-                out[True][field][group], out[False][field][group]
+                out["csr"][field][group], out["csc"][field][group]
             )
     for field in ("pts", "pts_rest"):
-        pd.testing.assert_frame_equal(out[True][field], out[False][field])
+        pd.testing.assert_frame_equal(out["csr"][field], out["csc"][field])
+
+
+def test_stored_zeros_do_not_count_as_expressed(adata):
+    """An explicitly stored zero gives what an implicit one gives."""
+    plain = scbix.tl.rank_genes_groups(adata, "grp", pts=True, copy=True)
+    for fmt in ("csr", "csc"):
+        dense = adata.layers["counts"].toarray()
+        stored = sparse.csr_matrix(dense + 1.0)
+        stored.data -= 1.0
+        adata.layers["counts"] = stored.asformat(fmt)
+        scbix.tl.rank_genes_groups(adata, "grp", pts=True)
+        want, got = plain.uns["rank_genes_groups"], adata.uns["rank_genes_groups"]
+        for group in want["scores"].dtype.names:
+            np.testing.assert_array_equal(got["pvals"][group], want["pvals"][group])
+        pd.testing.assert_frame_equal(got["pts"], want["pts"])
 
 
 _LFC_SCRIPT = """
@@ -276,22 +293,21 @@ import scbix
 
 out = sys.argv[1]
 rng = np.random.default_rng(1)
-n, g = 9000, 200  # more than two blocks of 4096 cells
+n, g = 9000, 200
 labels = rng.choice(["a", "b", "c"], n, p=[0.5, 0.3, 0.2])
 counts = rng.poisson(rng.gamma(1.0, 0.7, g)[None, :] * np.ones((n, 1)))
 counts[:, -5:] = 0
 variants = {
-    "csr_nocsc": (sparse.csr_matrix(counts), True),
-    "csr_csc": (sparse.csr_matrix(counts), False),
-    "csc": (sparse.csc_matrix(counts), False),
+    "csr": sparse.csr_matrix(counts),
+    "csc": sparse.csc_matrix(counts),
 }
 for reference in ("rest", "a"):
-    for name, (matrix, low_memory) in variants.items():
+    for name, matrix in variants.items():
         a = ad.AnnData(sparse.csr_matrix(counts))
         a.obs["grp"] = pd.Categorical(labels)
         a.var_names = [f"G{i}" for i in range(g)]
         a.layers["counts"] = matrix
-        scbix.tl.rank_genes_groups(a, "grp", reference=reference, low_memory=low_memory)
+        scbix.tl.rank_genes_groups(a, "grp", reference=reference)
         res = a.uns["rank_genes_groups"]["logfoldchanges"]
         table = np.stack([res[k] for k in res.dtype.names])
         np.save(f"{out}_{reference}_{name}.npy", table)
@@ -309,29 +325,11 @@ def test_logfoldchanges_bit_identical_across_threads_and_layouts(tmp_path):
             timeout=600,
         )
     for reference in ("rest", "a"):
-        base = (tmp_path / f"t1_{reference}_csr_nocsc.npy").read_bytes()
+        base = (tmp_path / f"t1_{reference}_csr.npy").read_bytes()
         for threads in ("1", "4"):
-            for name in ("csr_nocsc", "csr_csc", "csc"):
+            for name in ("csr", "csc"):
                 path = tmp_path / f"t{threads}_{reference}_{name}.npy"
                 assert path.read_bytes() == base, (threads, reference, name)
-
-
-def test_logfoldchanges_csr_csc_identical_across_block_groups():
-    """CSR sums blocks in groups of 16; 70 000 cells span five groups."""
-    rng = np.random.default_rng(2)
-    n, g = 70_000, 30
-    counts = sparse.csr_matrix(rng.poisson(rng.gamma(1.0, 0.7, g), (n, g)))
-    labels = rng.choice(["a", "b", "c"], n)
-    a = ad.AnnData(counts)
-    a.obs["grp"] = pd.Categorical(labels)
-    a.var_names = [f"G{i}" for i in range(g)]
-    a.layers["counts"] = counts
-    out = {}
-    for low_memory in (True, False):
-        scbix.tl.rank_genes_groups(a, "grp", low_memory=low_memory)
-        res = a.uns["rank_genes_groups"]["logfoldchanges"]
-        out[low_memory] = [res[k].tobytes() for k in res.dtype.names]
-    assert out[True] == out[False]
 
 
 #########################

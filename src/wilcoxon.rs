@@ -1,79 +1,21 @@
 //! Python entry points for the Bixverse Mann-Whitney (Wilcoxon rank-sum) DGE.
 //!
-//! Both borrow the compressed sparse counts Python hands over; `InMemoryCounts`
-//! validates them. `wilcoxon_dge` tests each group against the rest or one
-//! reference and returns genes-wide matrices, genes the engine filtered out
-//! being `NaN`. `specific_markers` tests each group against every other group
-//! separately and returns the kept genes only.
+//! Both borrow the compressed sparse counts Python hands over. `wilcoxon_dge`
+//! tests each group against the rest or one reference with the kernel in
+//! `mann_whitney` and returns genes-wide matrices. `specific_markers` runs the
+//! bixverse engine, tests each group against every other group separately and
+//! returns the kept genes only.
 
 use bixverse_sc::sc_analysis::dge_pathway_scores::{
-    DgeAurocMultiRes, DgeMannWhitneyRes, calculate_dge_grps_mann_whitney,
-    calculate_dge_one_vs_many_auroc, calculate_dge_one_vs_rest_mann_whitney,
+    DgeAurocMultiRes, calculate_dge_one_vs_many_auroc,
 };
+use bixverse_sc_data::store::chunk::norm_value;
 use bixverse_sc_data::store::in_memory::{InMemoryCounts, NormLayer};
-use numpy::{
-    IntoPyArray, PyArray1, PyReadonlyArray1,
-    ndarray::{Array2, ArrayView1},
-};
+use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1, ndarray::Array2};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyDict};
 use rayon::prelude::*;
 
-/// Library-size target of the derived log1p CP10k layer the ranks are taken on.
-const STORE_TARGET: f32 = 10_000.0;
-
-/// Test alternative; Scanpy's Wilcoxon is two-sided only.
-const ALTERNATIVE: &str = "twosided";
-
-/// Genes-wide result matrices, one row per tested group.
-struct Tables {
-    /// Scanpy's log2 fold change, see [`log2_fold_changes`].
-    lfc: Array2<f32>,
-    /// AUROC of the group against the comparison cells.
-    auroc: Array2<f32>,
-    /// Fraction of group cells expressing the gene.
-    pts: Array2<f32>,
-    /// Fraction of comparison cells expressing the gene.
-    pts_rest: Array2<f32>,
-    /// Mann-Whitney Z-scores.
-    scores: Array2<f64>,
-    /// P-values.
-    pvals: Array2<f64>,
-    /// Benjamini-Hochberg adjusted p-values over the tested genes.
-    pvals_adj: Array2<f64>,
-}
-
-impl Tables {
-    /// All-`NaN` tables for `n_rows` groups over `n_genes` genes.
-    fn new(n_rows: usize, n_genes: usize) -> Self {
-        let shape = (n_rows, n_genes);
-        Self {
-            lfc: Array2::from_elem(shape, f32::NAN),
-            auroc: Array2::from_elem(shape, f32::NAN),
-            pts: Array2::from_elem(shape, f32::NAN),
-            pts_rest: Array2::from_elem(shape, f32::NAN),
-            scores: Array2::from_elem(shape, f64::NAN),
-            pvals: Array2::from_elem(shape, f64::NAN),
-            pvals_adj: Array2::from_elem(shape, f64::NAN),
-        }
-    }
-
-    /// Scatter one engine result, kept genes only, into row `row`.
-    fn fill(&mut self, row: usize, res: &DgeMannWhitneyRes) {
-        let kept = res
-            .genes_to_keep
-            .iter()
-            .enumerate()
-            .filter_map(|(gene, &keep)| keep.then_some(gene));
-        for (i, gene) in kept.enumerate() {
-            self.auroc[(row, gene)] = res.auroc[i];
-            self.pts[(row, gene)] = res.prop1[i];
-            self.pts_rest[(row, gene)] = res.prop2[i];
-            self.scores[(row, gene)] = res.z_scores[i];
-            self.pvals[(row, gene)] = res.p_vals[i];
-            self.pvals_adj[(row, gene)] = res.fdr[i];
-        }
-    }
-}
+use crate::mann_whitney::{Against, Counts, STORE_TARGET, test_groups};
 
 /// Cells per partial sum in [`label_log_sums`].
 ///
@@ -105,29 +47,27 @@ fn label_log_sums(
     labels: &[usize],
     n_labels: usize,
 ) -> Array2<f64> {
-    let library: Vec<u64> = if is_csr {
+    let library: Vec<f32> = if is_csr {
         (0..n_cells)
             .into_par_iter()
             .map(|cell| {
                 values[indptr[cell]..indptr[cell + 1]]
                     .iter()
-                    .map(|&v| u64::from(v))
+                    .map(|&v| v as f32)
                     .sum()
             })
             .collect()
     } else {
-        let mut library = vec![0u64; n_cells];
+        let mut library = vec![0.0f32; n_cells];
         let nnz = indptr[n_genes];
         for (&cell, &v) in indices[..nnz].iter().zip(&values[..nnz]) {
-            library[cell as usize] += u64::from(v);
+            library[cell as usize] += v as f32;
         }
         library
     };
-    let scale: Vec<f64> = library
-        .iter()
-        .map(|&lib| f64::from(STORE_TARGET) / lib as f64)
-        .collect();
-    let term = |k: usize, cell: usize| (f64::from(values[k]) * scale[cell]).ln_1p();
+    let term = |k: usize, cell: usize| {
+        f64::from(norm_value(values[k] as f32, library[cell], STORE_TARGET))
+    };
 
     let mut sums = vec![0.0f64; n_genes * n_labels];
     if is_csr {
@@ -250,27 +190,26 @@ fn label_cells(members: &[&[usize]], n_cells: usize) -> (Vec<usize>, Vec<usize>)
 
 /// Mann-Whitney DGE of every group against the rest, or against `reference`.
 ///
-/// `groups` holds the cell indices of each group. With `reference=None` each
-/// group is tested against all other grouped cells in one pass over the gene
-/// layout; otherwise `reference` is the cell indices of the comparison group.
 /// Ranks are taken on `ln1p(count / library_size * 1e4)`; `lfc` follows Scanpy.
 ///
 /// ### Params
 ///
 /// * `data`, `indices`, `indptr`, `shape`, `is_csr` - Borrowed compressed sparse
 ///   counts over `(cells, genes)`. Do not mutate them during the call.
-/// * `groups` - Cell indices of each group to test.
-/// * `reference` - Cell indices of the comparison group, or `None` for rest.
+/// * `labels` - Label per cell: a group in `0..n_groups`, `n_groups` for the
+///   reference if there is one, and the last label for any other cell.
+/// * `n_groups` - Groups to test.
+/// * `reference` - Test against the cells labelled `n_groups` instead of every
+///   cell outside the group.
 /// * `min_proportion` - A gene is tested if expressed in at least this
 ///   fraction of either side. `0.0` keeps every gene.
 /// * `tie_correct` - Correct the variance of the test for ties.
-/// * `verbose` - Engine verbosity, `0` to `2`.
 ///
 /// ### Returns
 ///
 /// A dict of `(n_groups, n_genes)` arrays: `lfc` (Scanpy's log2 fold change,
 /// computed for every gene, tested or not), `auroc`, `pts`, `pts_rest`,
-/// `scores`, `pvals`, `pvals_adj`.
+/// `scores`, `pvals`, `pvals_adj`. `NaN` where a gene was not tested.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn wilcoxon_dge<'py>(
@@ -280,97 +219,41 @@ pub(crate) fn wilcoxon_dge<'py>(
     indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
     is_csr: bool,
-    groups: Vec<Vec<usize>>,
-    reference: Option<Vec<usize>>,
+    labels: PyReadonlyArray1<'py, u32>,
+    n_groups: usize,
+    reference: bool,
     min_proportion: f32,
     tie_correct: bool,
-    verbose: usize,
 ) -> PyResult<Bound<'py, PyDict>> {
     let indptr = offsets(&indptr)?;
-    let values = data.as_slice()?;
-    let indices = indices.as_slice()?;
-
-    let tables = py
-        .detach(|| -> Result<Tables, String> {
-            let members: Vec<&[usize]> = groups
-                .iter()
-                .chain(reference.iter())
-                .map(Vec::as_slice)
-                .collect();
-            let (labels, counts) = label_cells(&members, shape.0);
-            let start = std::time::Instant::now();
-            let sums = label_log_sums(
-                values,
-                indices,
-                &indptr,
-                is_csr,
-                shape,
-                &labels,
-                counts.len(),
-            );
-            let sums_s = start.elapsed().as_secs_f64();
-            let matrix = InMemoryCounts::new(
-                values,
-                indices,
-                indptr,
-                is_csr,
-                shape,
-                NormLayer::Derived {
-                    target_size: STORE_TARGET,
-                },
-                None,
-            )
-            .map_err(|err| err.to_string())?;
-            let mut tables = Tables::new(groups.len(), shape.1);
-            let start = std::time::Instant::now();
-            let other = reference.as_ref().map(|_| groups.len());
-            for row in 0..groups.len() {
-                let lfc = log2_fold_changes(&sums, &counts, row, other);
-                tables.lfc.row_mut(row).assign(&ArrayView1::from(&lfc));
-            }
-            let sums_s = sums_s + start.elapsed().as_secs_f64();
-            let start = std::time::Instant::now();
-            match &reference {
-                None => {
-                    let results = calculate_dge_one_vs_rest_mann_whitney(
-                        &matrix.genes(),
-                        &groups,
-                        min_proportion,
-                        ALTERNATIVE,
-                        tie_correct,
-                        verbose,
-                    )
-                    .map_err(|err| err.to_string())?;
-                    for (row, res) in results.iter().enumerate() {
-                        tables.fill(row, res);
-                    }
-                }
-                Some(reference) => {
-                    let cells = matrix.cells();
-                    for (row, group) in groups.iter().enumerate() {
-                        let res = calculate_dge_grps_mann_whitney(
-                            &cells,
-                            group,
-                            reference,
-                            min_proportion,
-                            ALTERNATIVE,
-                            tie_correct,
-                            verbose,
-                        )
-                        .map_err(|err| err.to_string())?;
-                        tables.fill(row, &res);
-                    }
-                }
-            }
-            if std::env::var_os("SCBIX_TIMING").is_some() {
-                eprintln!(
-                    "scbix-timing fold_change_s={sums_s:.4} engine_s={:.4}",
-                    start.elapsed().as_secs_f64()
-                );
-            }
-            Ok(tables)
-        })
-        .map_err(PyValueError::new_err)?;
+    let counts = Counts {
+        values: data.as_slice()?,
+        indices: indices.as_slice()?,
+        indptr: &indptr,
+        is_csr,
+        shape,
+    };
+    let labels = labels.as_slice()?;
+    let against = if reference {
+        Against::Reference(n_groups)
+    } else {
+        Against::Rest
+    };
+    let mut sizes = vec![0usize; n_groups + usize::from(reference) + 1];
+    for &label in labels {
+        sizes[label as usize] += 1;
+    }
+    let tables = py.detach(|| {
+        test_groups(
+            &counts,
+            labels,
+            &sizes,
+            n_groups,
+            against,
+            min_proportion,
+            tie_correct,
+        )
+    });
 
     let out = PyDict::new(py);
     out.set_item("lfc", tables.lfc.into_pyarray(py))?;
@@ -413,6 +296,8 @@ fn stack<T: Copy>(rows: &[Vec<T>]) -> Array2<T> {
 /// * `alternative` - `"twosided"`, `"greater"` or `"less"`.
 /// * `tie_correct` - Correct the variance of the test for ties.
 /// * `per_comparison` - Also return the statistics against each rival.
+/// * `cache_transpose` - Hold the full transpose if the test reads across the
+///   layout, instead of transposing block by block.
 /// * `verbose` - Engine verbosity, `0` to `2`.
 ///
 /// ### Returns
@@ -436,6 +321,7 @@ pub(crate) fn specific_markers<'py>(
     alternative: &str,
     tie_correct: bool,
     per_comparison: bool,
+    cache_transpose: bool,
     verbose: usize,
 ) -> PyResult<(Bound<'py, PyArray1<bool>>, Vec<Bound<'py, PyDict>>)> {
     let indptr = offsets(&indptr)?;
@@ -452,7 +338,7 @@ pub(crate) fn specific_markers<'py>(
                     label_log_sums(values, indices, &indptr, is_csr, shape, &labels, n_labels);
                 (sums, counts)
             });
-            let matrix = InMemoryCounts::new(
+            let mut matrix = InMemoryCounts::new(
                 values,
                 indices,
                 indptr,
@@ -464,6 +350,9 @@ pub(crate) fn specific_markers<'py>(
                 None,
             )
             .map_err(|err| err.to_string())?;
+            if cache_transpose {
+                matrix = matrix.with_minor_cache();
+            }
             let mut arms = calculate_dge_one_vs_many_auroc(
                 &matrix.genes(),
                 &groups,

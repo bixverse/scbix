@@ -80,11 +80,11 @@ def wilcoxon_dge(
     indptr: NDArray[np.int64],
     shape: tuple[int, int],
     is_csr: bool,
-    groups: list[list[int]],
-    reference: list[int] | None,
+    labels: NDArray[np.uint32],
+    n_groups: int,
+    reference: bool,
     min_proportion: float,
     tie_correct: bool,
-    verbose: int,
 ) -> _WilcoxonResult: ...
 def specific_markers(
     data: NDArray[np.uint32],
@@ -98,5 +98,6 @@ def specific_markers(
     alternative: str,
     tie_correct: bool,
     per_comparison: bool,
+    cache_transpose: bool,
     verbose: int,
 ) -> tuple[NDArray[np.bool_], list[dict[str, NDArray[Any]]]]: ...

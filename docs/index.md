@@ -19,7 +19,7 @@ results back to h5ad.
 | [`tl.scdblfinder`](api/tl.md#scdblfinder) | bixverse | none | shipped |
 | [`tl.seacells`](api/tl.md#seacells) | bixverse | none | shipped |
 | [`tl.hotspot_autocor`, `tl.hotspot_gene_cor`, `tl.hotspot_modules`](api/tl.md#hotspot) | bixverse | none | shipped |
-| [`tl.rank_genes_groups`](api/tl.md#rank_genes_groups) | bixverse | none | shipped |
+| [`tl.rank_genes_groups`](api/tl.md#rank_genes_groups) | scbix | none | shipped |
 | [`tl.find_specific_markers`](api/tl.md#find_specific_markers) | bixverse | none | shipped |
 
 The re-exported functions are the sibling package's own: same signature, same
