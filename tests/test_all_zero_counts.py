@@ -42,6 +42,16 @@ def test_scdblfinder_rejects_all_zero(scdblfinder_adata, kind):
         sb.tl.scdblfinder(scdblfinder_adata, verbose=0)
 
 
+@pytest.mark.filterwarnings("ignore:Group .* has fewer than 500 cells")
+@pytest.mark.parametrize("to_format", [sparse.csr_matrix, sparse.csc_matrix])
+def test_scdblfinder_rejects_all_zero_group(scdblfinder_adata, to_format):
+    counts = scdblfinder_adata.layers["counts"].toarray()
+    counts[(scdblfinder_adata.obs["batch"] == "b").to_numpy()] = 0
+    scdblfinder_adata.layers["counts"] = to_format(counts)
+    with pytest.raises(ValueError, match="Group 'b' has only zero counts"):
+        sb.tl.scdblfinder(scdblfinder_adata, group_by="batch", verbose=0)
+
+
 @pytest.mark.parametrize("kind", ["csr", "csc", "dense", "stored_zeros"])
 def test_hotspot_autocor_rejects_all_zero(hotspot_adata, kind):
     hotspot_adata.layers["counts"] = _zeroed(hotspot_adata.shape)[kind]
