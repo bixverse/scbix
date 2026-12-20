@@ -11,8 +11,8 @@
 # - it takes **raw integer counts** and ranks `ln1p(count / library size * 1e4)`
 #   itself, so there is no `normalize_total` or `log1p` step. Log-normalised
 #   input raises an error;
-# - ties are always corrected, so compare with `tie_correct=True` in Scanpy
-#   (Scanpy defaults to `False`).
+# - ties are corrected by default, so compare with `tie_correct=True` in Scanpy
+#   (Scanpy defaults to `False`), or pass `tie_correct=False` here.
 #
 # `logfoldchanges` is Scanpy's `log2` fold change, computed from the same
 # log1p CP10k values.
@@ -68,6 +68,21 @@ sb.tl.rank_genes_groups(
     adata, "leiden", groups=["1", "2"], reference="0", key_added="vs_0"
 )
 sc.get.rank_genes_groups_df(adata, "1", key="vs_0").head()
+
+# %% [markdown]
+# ## Against every other group separately
+#
+# "Rest" is dominated by the largest clusters, so a gene shared with one small
+# cluster can still rank high. `find_specific_markers` tests each cluster
+# against every other one and summarises the AUROCs per gene. A high `min_auroc`
+# means the gene separates the cluster from all of them; `worst_rival` is the
+# cluster it separates least well from.
+
+# %%
+sb.tl.find_specific_markers(adata, "leiden")
+summary = adata.uns["specific_markers"]["summary"]
+columns = ["names", "pts", "median_auroc", "min_auroc", "worst_rival", "max_p_fdr"]
+summary[summary["group"] == "0"].nlargest(5, "min_auroc")[columns]
 
 # %% [markdown]
 # ## Agreement with Scanpy

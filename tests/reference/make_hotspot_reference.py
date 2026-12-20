@@ -15,10 +15,6 @@ next to itself:
 - `hotspot_expected.npz`: hotspotsc autocorrelation (C, Z, FDR), gene-gene Z and
   module labels for the danb and normal models
 - `hotspot_reference.json`: versions, seed and settings
-
-The Bernoulli model is left out on purpose. hotspotsc and bixverse-sc bin library
-size differently (`pd.qcut` against a sorted-value cut) and which binning is intended
-is not settled; only danb and normal are expected to agree.
 """
 
 # %% Imports

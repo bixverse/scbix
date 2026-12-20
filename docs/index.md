@@ -18,7 +18,9 @@ results back to h5ad.
 | [`tl.sanity`, `tl.bonsai`](api/tl.md#sanity-and-bonsai) | [bonsai-rs](https://bixverse.github.io/bonsai-rs/) | `bonsai` | shipped |
 | [`tl.scdblfinder`](api/tl.md#scdblfinder) | bixverse | none | shipped |
 | [`tl.seacells`](api/tl.md#seacells) | bixverse | none | shipped |
+| [`tl.hotspot_autocor`, `tl.hotspot_gene_cor`, `tl.hotspot_modules`](api/tl.md#hotspot) | bixverse | none | shipped |
 | [`tl.rank_genes_groups`](api/tl.md#rank_genes_groups) | bixverse | none | shipped |
+| [`tl.find_specific_markers`](api/tl.md#find_specific_markers) | bixverse | none | shipped |
 
 The re-exported functions are the sibling package's own: same signature, same
 docstring, maintained there.
@@ -26,7 +28,7 @@ docstring, maintained there.
 ## Install
 
 ```bash
-uv add scbix                 # scDblFinder and SEACells
+uv add scbix                 # scDblFinder, SEACells, Hotspot and Wilcoxon markers
 uv add 'scbix[manifolds]'    # UMAP and t-SNE
 uv add 'scbix[nebula]'       # NEBULA, Python 3.11 or later
 uv add 'scbix[bonsai]'       # Sanity and Bonsai

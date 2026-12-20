@@ -40,7 +40,7 @@ Prebuilt wheels exist for macOS and Linux only, on x86_64 and arm64/aarch64
 distribution on PyPI, so Windows users have to build from source (below).
 
 The base install includes NumPy, SciPy, AnnData, `tl.scdblfinder`,
-`tl.seacells`, `tl.rank_genes_groups` and the Hotspot tools
+`tl.seacells`, `tl.rank_genes_groups`, `tl.find_specific_markers` and the Hotspot tools
 (`tl.hotspot_autocor`, `tl.hotspot_gene_cor`, `tl.hotspot_modules`).
 The extras pull in the sibling wheels:
 

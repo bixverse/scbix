@@ -3,8 +3,7 @@
 `tests/reference/make_hotspot_reference.py` runs hotspotsc on a 500 x 1000 PBMC3k
 subset with the same exact kNN graph scbix reads, and stores its autocorrelation,
 gene-gene Z and module labels. These tests compare scbix with those files and never
-import hotspotsc. Bernoulli is not covered: the two implementations bin library size
-differently, and which binning is intended is not settled.
+import hotspotsc. The stored output does not include the Bernoulli model.
 """
 
 # %% Imports

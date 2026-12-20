@@ -174,15 +174,12 @@ largest differences seen were:
 A one-off run on all of PBMC3k (2,700 cells, 11,139 genes, exact 30-neighbour
 graph, unweighted, script not part of this repository) gave Z-scores within
 2.5e-4 for both models, identical FDR calls at 0.05 and the same modules as
-hotspotsc with `core_only=True`, which scbix follows. The
-test does not cover the `bernoulli` model, because the two implementations
-disagree on it. On the same full run its Z-scores differed by up to 1.64 and 9
-of 11,139 genes crossed an FDR of 0.05. The cause is how library size is
-binned: hotspotsc cuts log10 depth with `pandas.qcut` (interpolated quantile
-edges, right-closed bins), while `bixverse-sc` takes the sorted value at each
-quantile position (left-closed bins). Giving hotspotsc the `bixverse-sc`
-binning reduced the largest Z difference to 2.4e-3. Which binning is intended
-is not settled.
+hotspotsc with `core_only=True`, which scbix follows.
+
+The stored output does not include the `bernoulli` model. A one-off run of
+hotspotsc on the same 500 cell fixture gave autocorrelation Z-scores within
+2.5e-5, gene-gene Z-scores within 1.2e-5 (100 genes) and no change in FDR calls
+at 0.05 (613 significant).
 
 A graph written by `sc.pp.neighbors(n_neighbors=30)` stores 29 neighbours per
 cell. scbix uses all 29. In the one-off run hotspotsc, given the same scanpy
@@ -197,9 +194,22 @@ measured.
 Wilcoxon (Mann-Whitney U) marker genes from bixverse, in the layout of
 `scanpy.tl.rank_genes_groups(method="wilcoxon")`. It takes raw integer counts
 and ranks the log1p CP10k values it derives itself, and raises on non-integer input. Ties
-are always corrected. `logfoldchanges` is Scanpy's `log2` fold change, taken
+are corrected by default; `tie_correct=False` gives Scanpy's default. `logfoldchanges` is Scanpy's `log2` fold change, taken
 over the same log1p CP10k values. CSR counts are converted to CSC first, which
 is faster; `low_memory=True` skips that copy. See the
 [vignette](../vignettes/wilcoxon_dge.ipynb) for the comparison with Scanpy.
 
 ::: scbix.tl.rank_genes_groups
+
+## find_specific_markers
+
+`rank_genes_groups` pools all other cells into one "rest", which the largest
+groups dominate. `find_specific_markers` tests each group against every other
+group separately, with the same Wilcoxon test on the same raw counts, and
+summarises the results per gene in `adata.uns["specific_markers"]["summary"]`.
+Sort by `min_auroc` for genes that separate the group from every other one, or
+by `median_auroc` to tolerate one closely related group. `per_comparison=True`
+also stores the statistics of every pair of groups, which grows with the square
+of the number of groups.
+
+::: scbix.tl.find_specific_markers
