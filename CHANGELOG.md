@@ -1,21 +1,24 @@
 # Changelog
 
-## 0.2.3
+## 0.3.0
+
+**Breaking**
+
+- The `manifolds` extra needs manifolds-rs 0.10.0. `tl.umap` and `tl.tsne` give different results at the same seed, and for `tl.umap` `n_epochs=None` now means 200 epochs above 10,000 cells instead of 500.
+- The `knn` extra needs ann-search 0.8.1. `IvfIndex` with up to 200 centroids gives different results at the same seed.
 
 **Features**
 
-- `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw
-  counts and writes `adata.uns[key_added]` in the layout of
-  `sc.tl.rank_genes_groups`, so `sc.get.rank_genes_groups_df` and
-  `sc.pl.rank_genes_groups*` read it. One versus rest or against a reference
-  group, Benjamini-Hochberg adjusted p-values, Scanpy's `log2` fold change.
-  Ties are always corrected; `tie_correct=False` raises. Non-integer input
-  raises. CSR counts are converted to CSC by default (`low_memory=True` skips the
-  copy and gives identical results).
+- `tl.rank_genes_groups` runs bixverse's Wilcoxon (Mann-Whitney U) test on raw counts and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. Ties are always corrected.
 
 **Performance**
 
 - Raw counts are checked and cast to `uint32` in one parallel pass in Rust. Affects `tl.scdblfinder`, `tl.hotspot_autocor` and `tl.hotspot_gene_cor`; results are unchanged at the same seed.
+
+**Dependencies**
+
+- edge-rs 0.3.0 for the `nebula` extra; `tl.nebula` results are unchanged.
+- bonsai-rs 0.4.1 for the `bonsai` extra. Above 4,096 cells the starting tree of `tl.bonsai` can differ at the same seed.
 
 ## 0.2.2
 
