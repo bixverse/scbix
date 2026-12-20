@@ -73,6 +73,10 @@ plugins:
   - mkdocs-jupyter:
       execute: false
       include: ["vignettes/*.ipynb"]
+      # The plugin reads every .md with jupytext before checking `include`, and
+      # jupytext hands `::: module` directives to pandoc, which warns about
+      # unclosed fenced divs.
+      ignore: ["api/*.md"]
   - mkdocstrings:
       handlers:
         python:

@@ -72,3 +72,14 @@ def hotspot_adata(adata_neighbors) -> ad.AnnData:
     a.var_names = [f"g{i}" for i in range(50)]
     a.layers["counts"] = sparse.csr_matrix(rng.poisson(rates), dtype=np.int32)
     return a
+
+
+# bixverse 0.5.0 is the first release with io.load_csr, doublets, ScdblfinderParams,
+# SeacellsParams, HotspotParams and _bixverse.seacells (0.4.2 fails 6 of these tests).
+# It needs Python 3.11, so on 3.10 the wheel resolves to 0.2.1 and the tests skip.
+MIN_BIXVERSE = "0.5.0"
+
+
+@pytest.fixture
+def bixverse():
+    return pytest.importorskip("bixverse", minversion=MIN_BIXVERSE)
