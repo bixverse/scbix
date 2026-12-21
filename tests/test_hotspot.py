@@ -142,6 +142,12 @@ def test_autocor_requires_neighbors(hotspot_adata):
         sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
 
 
+def _cp10k(counts: sparse.csr_matrix) -> np.ndarray:
+    """The wheel's `norm` values. Hotspot reads only library sizes from them."""
+    lib = np.repeat(np.asarray(counts.sum(axis=1)).ravel(), np.diff(counts.indptr))
+    return (counts.data / lib * 1e4).astype(np.float32)
+
+
 def test_autocor_matches_bixverse_wheel(bixverse, hotspot_adata):
     bv = bixverse
     sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
@@ -151,6 +157,7 @@ def test_autocor_matches_bixverse_wheel(bixverse, hotspot_adata):
 
     expected = bv._bixverse.mc_hotspot_autocor(
         counts.data.astype(np.float32),
+        _cp10k(counts),
         counts.indices.astype(np.uint32),
         counts.indptr.astype(np.int64),
         counts.shape,
@@ -209,6 +216,7 @@ def test_gene_cor_matches_bixverse_wheel(bixverse, hotspot_adata):
 
     expected = bv._bixverse.mc_hotspot_gene_cor(
         counts.data.astype(np.float32),
+        _cp10k(counts),
         counts.indices.astype(np.uint32),
         counts.indptr.astype(np.int64),
         counts.shape,
