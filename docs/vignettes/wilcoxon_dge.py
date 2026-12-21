@@ -6,16 +6,17 @@
 # `sc.tl.rank_genes_groups` uses, so `sc.get.rank_genes_groups_df` and
 # `sc.pl.rank_genes_groups*` read it unchanged.
 #
-# Two things differ from Scanpy:
+# It follows Scanpy's API: by default it ranks `X` as stored, so run it after
+# `normalize_total` and `log1p`, or point it at another matrix with `layer` or
+# `use_raw`. Two things differ:
 #
-# - it takes **raw integer counts** and ranks `ln1p(count / library size * 1e4)`
-#   itself, so there is no `normalize_total` or `log1p` step. Log-normalised
-#   input raises an error;
 # - ties are corrected by default, so compare with `tie_correct=True` in Scanpy
-#   (Scanpy defaults to `False`), or pass `tie_correct=False` here.
+#   (Scanpy defaults to `False`), or pass `tie_correct=False` here;
+# - values are ranked in single precision and must be non-negative. Scaled data
+#   raises an error.
 #
-# `logfoldchanges` is Scanpy's `log2` fold change, computed from the same
-# log1p CP10k values.
+# `logfoldchanges` is Scanpy's `log2` fold change, from the means of the ranked
+# values.
 
 # %%
 import warnings
@@ -33,20 +34,18 @@ adata.var_names_make_unique()
 sc.pp.filter_genes(adata, min_cells=3)
 adata.layers["counts"] = adata.X.copy()
 
-# Clusters from the usual Scanpy workflow, on a throwaway log-normalised copy.
-work = adata.copy()
-sc.pp.normalize_total(work, target_sum=1e4)
-sc.pp.log1p(work)
-sc.pp.highly_variable_genes(work, n_top_genes=2000)
-sc.pp.pca(work, mask_var="highly_variable")
-sc.pp.neighbors(work)
-sc.tl.leiden(work, resolution=0.5, flavor="igraph", n_iterations=2)
-adata.obs["leiden"] = work.obs["leiden"]
+# The usual Scanpy workflow. X ends up log1p CP10k, the counts stay in a layer.
+sc.pp.normalize_total(adata, target_sum=1e4)
+sc.pp.log1p(adata)
+sc.pp.highly_variable_genes(adata, n_top_genes=2000)
+sc.pp.pca(adata, mask_var="highly_variable")
+sc.pp.neighbors(adata)
+sc.tl.leiden(adata, resolution=0.5, flavor="igraph", n_iterations=2)
 
 # %% [markdown]
 # ## One versus rest
 #
-# `layer="counts"` is the default. Unlisted groups stay in the "rest" cells.
+# Unlisted groups stay in the "rest" cells.
 
 # %%
 sb.tl.rank_genes_groups(adata, "leiden", pts=True)
@@ -54,6 +53,22 @@ sc.get.rank_genes_groups_df(adata, "0").head()
 
 # %%
 sc.pl.rank_genes_groups(adata, n_genes=10, sharey=False)
+
+# %% [markdown]
+# ## Straight from raw counts
+#
+# Only have counts? `normalise=True` ranks `ln1p(count / library size * 1e4)`
+# on the fly, without a normalised copy of the matrix. Same ranks as
+# `normalize_total(target_sum=1e4)` + `log1p`. The library sizes are summed over
+# the genes of the matrix you pass, so hand it all genes: a counts layer from
+# before any HVG subsetting, or `.raw`. On an HVG-only object they'd be HVG
+# library sizes, and the ranks would change.
+
+# %%
+sb.tl.rank_genes_groups(
+    adata, "leiden", layer="counts", normalise=True, key_added="from_counts"
+)
+sc.get.rank_genes_groups_df(adata, "0", key="from_counts").head()
 
 # %% [markdown]
 # ## Against a reference group
@@ -86,8 +101,7 @@ summary[summary["group"] == "0"].nlargest(5, "min_auroc")[columns]
 # ## Agreement with Scanpy
 
 # %%
-ref = work.copy()
-ref.raw = None
+ref = adata.copy()
 sc.tl.rank_genes_groups(
     ref, "leiden", method="wilcoxon", tie_correct=True, use_raw=False
 )

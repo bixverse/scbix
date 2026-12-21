@@ -10,8 +10,8 @@
 
 **Features**
 
-- `tl.rank_genes_groups` runs a Wilcoxon (Mann-Whitney U) test on raw counts and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. Ties are corrected by default; `tie_correct=False` gives Scanpy's default.
-- `tl.find_specific_markers` tests each group against every other group separately and summarises the AUROCs and p-values per gene, to find markers that hold up against all of them.
+- `tl.rank_genes_groups` runs a Wilcoxon (Mann-Whitney U) test and writes the layout of `sc.tl.rank_genes_groups`, so Scanpy's getters and plots read it. As in Scanpy it ranks log-normalised `X` by default, with `layer` or `use_raw` to pick another matrix; `normalise=True` ranks raw counts as log1p CP10k without a normalised copy. Ties are corrected by default; `tie_correct=False` gives Scanpy's default.
+- `tl.find_specific_markers` tests each group against every other group separately and summarises the AUROCs and p-values per gene, to find markers that hold up against all of them. It reads its input as `tl.rank_genes_groups` does.
 - `tl.edger` runs edgeR's quasi-likelihood test on pseudobulk, with optional fold-change thresholds, and `tl.edger_binomial` tests differential abundance of populations between samples. Both come from edge-rs.
 - The `edge` extra installs `tl.nebula`, `tl.edger` and `tl.edger_binomial`. `nebula` still works as an alias.
 - `tl.hotspot_autocor` and `tl.hotspot_gene_cor` accept counts where every cell has the same library size.
