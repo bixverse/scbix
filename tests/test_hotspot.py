@@ -114,19 +114,14 @@ def _constant_depth(a):
     return sparse.csr_matrix(x, dtype=np.int32)
 
 
-def test_autocor_rejects_constant_library_size(hotspot_adata):
-    # Unguarded, bixverse-sc panics (a BaseException, not an Exception).
+@pytest.mark.parametrize("model", ["danb", "normal", "bernoulli"])
+def test_constant_library_size_gives_finite_statistics(hotspot_adata, model):
     hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
-    with pytest.raises(ValueError, match="library sizes"):
-        sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
-    assert "hotspot" not in hotspot_adata.uns
-
-
-def test_gene_cor_rejects_constant_library_size(hotspot_adata):
-    sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
-    hotspot_adata.layers["counts"] = _constant_depth(hotspot_adata)
-    with pytest.raises(ValueError, match="library sizes"):
-        sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+    params = HotspotParams(model=model)
+    sb.tl.hotspot_autocor(hotspot_adata, hotspot_params=params, verbose=False)
+    sb.tl.hotspot_gene_cor(hotspot_adata, genes=_STRUCTURED, verbose=False)
+    assert np.isfinite(hotspot_adata.var[["hotspot_c", "hotspot_z"]]).all(axis=None)
+    assert np.isfinite(hotspot_adata.uns["hotspot"]["gene_cor"]["z"]).all()
 
 
 def test_autocor_rejects_ragged_graph(hotspot_adata):
@@ -147,6 +142,12 @@ def test_autocor_requires_neighbors(hotspot_adata):
         sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
 
 
+def _cp10k(counts: sparse.csr_matrix) -> np.ndarray:
+    """The wheel's `norm` values. Hotspot reads only library sizes from them."""
+    lib = np.repeat(np.asarray(counts.sum(axis=1)).ravel(), np.diff(counts.indptr))
+    return (counts.data / lib * 1e4).astype(np.float32)
+
+
 def test_autocor_matches_bixverse_wheel(bixverse, hotspot_adata):
     bv = bixverse
     sb.tl.hotspot_autocor(hotspot_adata, verbose=False)
@@ -156,6 +157,7 @@ def test_autocor_matches_bixverse_wheel(bixverse, hotspot_adata):
 
     expected = bv._bixverse.mc_hotspot_autocor(
         counts.data.astype(np.float32),
+        _cp10k(counts),
         counts.indices.astype(np.uint32),
         counts.indptr.astype(np.int64),
         counts.shape,
@@ -214,6 +216,7 @@ def test_gene_cor_matches_bixverse_wheel(bixverse, hotspot_adata):
 
     expected = bv._bixverse.mc_hotspot_gene_cor(
         counts.data.astype(np.float32),
+        _cp10k(counts),
         counts.indices.astype(np.uint32),
         counts.indptr.astype(np.int64),
         counts.shape,

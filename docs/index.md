@@ -14,10 +14,13 @@ results back to h5ad.
 | function | from | extra | status |
 |---|---|---|---|
 | `tl.umap`, `tl.tsne` | [manifolds-rs](https://bixverse.github.io/manifolds-rs/) | `manifolds` | shipped |
-| [`tl.nebula`](api/tl.md#nebula) | [edge-rs](https://bixverse.github.io/edge-rs/) | `nebula` | shipped |
+| [`tl.nebula`, `tl.edger`, `tl.edger_binomial`](api/tl.md#nebula-edger-and-quasi-binomial-abundance) | [edge-rs](https://bixverse.github.io/edge-rs/) | `edge` | shipped |
 | [`tl.sanity`, `tl.bonsai`](api/tl.md#sanity-and-bonsai) | [bonsai-rs](https://bixverse.github.io/bonsai-rs/) | `bonsai` | shipped |
 | [`tl.scdblfinder`](api/tl.md#scdblfinder) | bixverse | none | shipped |
 | [`tl.seacells`](api/tl.md#seacells) | bixverse | none | shipped |
+| [`tl.hotspot_autocor`, `tl.hotspot_gene_cor`, `tl.hotspot_modules`](api/tl.md#hotspot) | bixverse | none | shipped |
+| [`tl.rank_genes_groups`](api/tl.md#rank_genes_groups) | scbix | none | shipped |
+| [`tl.find_specific_markers`](api/tl.md#find_specific_markers) | bixverse | none | shipped |
 
 The re-exported functions are the sibling package's own: same signature, same
 docstring, maintained there.
@@ -25,15 +28,15 @@ docstring, maintained there.
 ## Install
 
 ```bash
-uv add scbix                 # scDblFinder and SEACells
+uv add scbix                 # scDblFinder, SEACells, Hotspot and Wilcoxon markers
 uv add 'scbix[manifolds]'    # UMAP and t-SNE
-uv add 'scbix[nebula]'       # NEBULA, Python 3.11 or later
+uv add 'scbix[edge]'         # NEBULA, edgeR, quasi-binomial; Python 3.11 or later
 uv add 'scbix[bonsai]'       # Sanity and Bonsai
 uv add 'scbix[all]'          # everything
 ```
 
 Call a function without its extra and you get an `ImportError` naming it.
-edge-rs needs Python 3.11, so on 3.10 the `nebula` extra installs nothing and
+edge-rs needs Python 3.11, so on 3.10 the `edge` extra installs nothing and
 `sb.tl.nebula` says why.
 
 ## Quick start
