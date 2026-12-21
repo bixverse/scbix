@@ -19,10 +19,18 @@ pyo3 = { version = "0.29", features = ["extension-module", "abi3-py310"] }
 bixverse-core = "0.15.0"
 bixverse-sc = { version = "0.15.0", default-features = false }
 faer = { version = "0.24.4", default-features = false }
-bixverse-sc-data = "0.15.0"
+bixverse-sc-data = { version = "0.15.0", features = ["hdf5-static", "zarr-blosc"] }
 pythonize = "0.29"
 num-traits = "0.2"
 rayon = "1.12"
+
+# Until bixverse-rs 0.15.2 is released: the in-memory mtx reader and the
+# stored dtype of AnnArray live on its `feat-pub-i/p` branch.
+[patch.crates-io]
+bixverse-core = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-core" }
+bixverse-sc = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sc" }
+bixverse-sc-data = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sc-data" }
+bixverse-sparse = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sparse" }
 
 [profile.release]
 lto = "thin"
