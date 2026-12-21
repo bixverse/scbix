@@ -679,6 +679,34 @@
   
   
     <li class="md-nav__item">
+      <a href="vignettes/wilcoxon_dge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wilcoxon marker genes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/" class="md-nav__link">
         
   
@@ -986,9 +1014,9 @@ results back to h5ad.</p>
 <td>shipped</td>
 </tr>
 <tr>
-<td><a href="api/tl/#nebula"><code>tl.nebula</code></a></td>
+<td><a href="api/tl/#nebula-edger-and-quasi-binomial-abundance"><code>tl.nebula</code>, <code>tl.edger</code>, <code>tl.edger_binomial</code></a></td>
 <td><a href="https://bixverse.github.io/edge-rs/">edge-rs</a></td>
-<td><code>nebula</code></td>
+<td><code>edge</code></td>
 <td>shipped</td>
 </tr>
 <tr>
@@ -1009,19 +1037,37 @@ results back to h5ad.</p>
 <td>none</td>
 <td>shipped</td>
 </tr>
+<tr>
+<td><a href="api/tl/#hotspot"><code>tl.hotspot_autocor</code>, <code>tl.hotspot_gene_cor</code>, <code>tl.hotspot_modules</code></a></td>
+<td>bixverse</td>
+<td>none</td>
+<td>shipped</td>
+</tr>
+<tr>
+<td><a href="api/tl/#rank_genes_groups"><code>tl.rank_genes_groups</code></a></td>
+<td>scbix</td>
+<td>none</td>
+<td>shipped</td>
+</tr>
+<tr>
+<td><a href="api/tl/#find_specific_markers"><code>tl.find_specific_markers</code></a></td>
+<td>bixverse</td>
+<td>none</td>
+<td>shipped</td>
+</tr>
 </tbody>
 </table>
 <p>The re-exported functions are the sibling package's own: same signature, same
 docstring, maintained there.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>add<span class="w"> </span>scbix<span class="w">                 </span><span class="c1"># scDblFinder and SEACells</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>add<span class="w"> </span>scbix<span class="w">                 </span><span class="c1"># scDblFinder, SEACells, Hotspot and Wilcoxon markers</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[manifolds]'</span><span class="w">    </span><span class="c1"># UMAP and t-SNE</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[nebula]'</span><span class="w">       </span><span class="c1"># NEBULA, Python 3.11 or later</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[edge]'</span><span class="w">         </span><span class="c1"># NEBULA, edgeR, quasi-binomial; Python 3.11 or later</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[bonsai]'</span><span class="w">       </span><span class="c1"># Sanity and Bonsai</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[all]'</span><span class="w">          </span><span class="c1"># everything</span>
 </code></pre></div>
 <p>Call a function without its extra and you get an <code>ImportError</code> naming it.
-edge-rs needs Python 3.11, so on 3.10 the <code>nebula</code> extra installs nothing and
+edge-rs needs Python 3.11, so on 3.10 the <code>edge</code> extra installs nothing and
 <code>sb.tl.nebula</code> says why.</p>
 <h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">scanpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>

@@ -708,6 +708,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../wilcoxon_dge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wilcoxon marker genes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/" class="md-nav__link">
         
   
@@ -1230,7 +1258,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </style>
 <div class="jupyter-wrapper">
 <div class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f380df8c">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0e4545c3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1240,14 +1268,14 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 function, re-exported without a wrapper. It fits a negative binomial gamma
 mixed model to raw counts, with cells nested within donors. This keeps the
 cell-level measurements while modelling donor-to-donor variation.</p>
-<p>Install it with <code>uv add 'scbix[nebula]'</code>. edge-rs requires Python 3.11 or
+<p>Install it with <code>uv add 'scbix[edge]'</code>. edge-rs requires Python 3.11 or
 later; Scanpy is not needed.</p>
 </div>
 </div>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=7bf27358">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=7d13d197">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1294,7 +1322,7 @@ import scbix as sb</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=dae0eb61">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e4317d16">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1312,7 +1340,7 @@ conversion.</p>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cc868de8">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=29b43cc9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1400,7 +1428,7 @@ adata</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c96dfd97">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=2f0ebf08">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1419,7 +1447,7 @@ not to a transcriptome-wide analysis.</p>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c6e1a7fb">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7b8585a9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1550,7 +1578,7 @@ pd.crosstab(mono_obs["ind"], mono_obs["stim"])</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=784e60b2">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=5764e42d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1565,7 +1593,7 @@ variability.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=234dce74">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=34356a6c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1579,7 +1607,7 @@ as <code>subject_key</code>; it does not also belong in this formula.</p>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6fd3796b">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ba86ec52">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1632,7 +1660,7 @@ fit.coef_names</div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1ee8423f">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=456e8f29">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1723,7 +1751,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.024460</td>
 <td>0.518847</td>
-<td>0.518537</td>
+<td>0.518448</td>
 <td>1</td>
 <td>False</td>
 <td>6.720891</td>
@@ -1737,7 +1765,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.004186</td>
 <td>0.133458</td>
-<td>0.133519</td>
+<td>0.133518</td>
 <td>1</td>
 <td>False</td>
 <td>5.287432</td>
@@ -1751,7 +1779,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.044682</td>
 <td>0.277375</td>
-<td>0.277370</td>
+<td>0.277365</td>
 <td>1</td>
 <td>False</td>
 <td>5.083072</td>
@@ -1779,7 +1807,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.025086</td>
 <td>1.094772</td>
-<td>1.092196</td>
+<td>1.091868</td>
 <td>1</td>
 <td>False</td>
 <td>8.104510</td>
@@ -1788,13 +1816,13 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <th>IFI6</th>
 <td>2.672865</td>
 <td>0.030232</td>
-<td>88.410829</td>
+<td>88.410830</td>
 <td>0.0</td>
 <td>0.0</td>
 <td>0.004330</td>
 <td>0.107573</td>
-<td>0.457351</td>
-<td>-10</td>
+<td>0.107633</td>
+<td>1</td>
 <td>False</td>
 <td>3.856129</td>
 </tr>
@@ -1821,7 +1849,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.022184</td>
 <td>1.452719</td>
-<td>1.447606</td>
+<td>1.447123</td>
 <td>1</td>
 <td>False</td>
 <td>8.611897</td>
@@ -1835,7 +1863,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.009852</td>
 <td>0.106562</td>
-<td>0.106620</td>
+<td>0.106619</td>
 <td>1</td>
 <td>False</td>
 <td>1.737796</td>
@@ -1849,7 +1877,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 <td>0.0</td>
 <td>0.033005</td>
 <td>0.496990</td>
-<td>0.496610</td>
+<td>0.496615</td>
 <td>1</td>
 <td>False</td>
 <td>5.587864</td>
@@ -1863,7 +1891,7 @@ res.sort_values("z", key=np.abs, ascending=False).head(10)</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c582b44e">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3a9c998d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1877,7 +1905,7 @@ coefficients or contrasts without refitting the genes.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=051521fa">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=df4e0137">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1892,7 +1920,7 @@ them automatically.</p>
 </div>
 </div>
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a9739d9d">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3044cc0c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1951,7 +1979,7 @@ dtype: int64</pre>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=2802958a">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3ef21177">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -1965,7 +1993,7 @@ holds in other populations or cell types.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=06120061">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c946a597">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
