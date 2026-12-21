@@ -10,10 +10,9 @@ from anndata import AnnData
 from beartype import beartype
 
 from .. import _scbix
-from .._validate import CountMatrix, LayerRef, _counts, _layer_key
+from .._validate import LayerRef, _counts, _layer_key
 
 _MIN_GROUP_CELLS = 2
-_SAMPLE_SIZE = 100_000
 
 _SUMMARY_FIELDS = (
     "pts",
@@ -37,30 +36,6 @@ _COMPARISON_FIELDS = {
     "pvals_adj": "pvals_adj",
     "pts_rival": "pts_rival",
 }
-
-
-def _check_raw_counts(adata: AnnData, key: str | None) -> None:
-    """Fail early, with a useful message, on log-normalised input.
-
-    Looks at an evenly strided sample of the stored values: log-normalised
-    data is non-integer almost everywhere, so a sample finds it. `_counts`
-    still validates every value afterwards.
-    """
-    matrix = adata.X if key is None else adata.layers.get(key)
-    if isinstance(matrix, CountMatrix):
-        stored = matrix.data
-    elif isinstance(matrix, np.ndarray):
-        stored = matrix.reshape(-1)
-    else:
-        return
-    values: np.ndarray = stored[:: max(1, stored.size // _SAMPLE_SIZE)]
-    values = values[values != 0]
-    if values.dtype.kind == "f" and np.any(values != np.rint(values)):
-        raise ValueError(
-            "the selected matrix holds non-integer values, so it is not raw counts "
-            "(log-normalised or scaled data?); pass the raw integer counts layer "
-            "with layer=..."
-        )
 
 
 @beartype
@@ -133,7 +108,7 @@ def rank_genes_groups(
         min_proportion: Test only genes expressed in at least this fraction of
             the group or the comparison cells. ``0.0`` tests every gene.
         pts: Also store ``pts`` and ``pts_rest``, the fractions of expressing
-            cells, as data frames.
+            cells, as data frames. Given for every gene, tested or not.
         key_added: Key in ``adata.uns``.
         copy: Return a modified copy instead of mutating ``adata``.
 
@@ -142,8 +117,9 @@ def rank_genes_groups(
 
     Raises:
         TypeError: If inputs have the wrong types.
-        ValueError: If a group or the reference is unknown or has fewer than two
-            cells, or the matrix does not contain raw integer counts.
+        ValueError: If a group or the reference is unknown, a group or the cells
+            it is compared against number fewer than two, or the matrix does not
+            contain raw integer counts.
     """
     if n_genes is not None and n_genes < 1:
         raise ValueError("n_genes must be positive")
@@ -161,10 +137,15 @@ def rank_genes_groups(
     small = [
         g for g in [*selected, reference] if sizes.get(g, np.inf) < _MIN_GROUP_CELLS
     ]
+    if reference == "rest":
+        small += [
+            f"rest of {g}"
+            for g in selected
+            if adata.n_obs - sizes[g] < _MIN_GROUP_CELLS
+        ]
     if not selected or small:
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
-    _check_raw_counts(adata, _layer_key(layer))
     matrix, genes = _counts(adata, _layer_key(layer), cast=False)
     # Label the tested groups in order, then the reference, then other cells.
     # Against the rest those others count, unlabelled ones too, as in Scanpy.
@@ -275,7 +256,8 @@ def find_specific_markers(
             group, rival and tested gene, with ``auroc``, ``scores``,
             ``logfoldchanges`` (Scanpy's definition), ``pvals``, ``pvals_adj``,
             ``pts`` and ``pts_rival``. It grows with the square of the number of
-            groups.
+            groups. The engine holds these statistics either way, about 36 bytes
+            per group, rival and tested gene; ``False`` only skips the data frame.
         low_memory: The test reads gene by gene, so by default CSR counts are
             transposed once and the transpose is held for the call, about 12 bytes
             per stored count on top of the input. ``True`` transposes block by
@@ -312,7 +294,6 @@ def find_specific_markers(
     if small:
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
-    _check_raw_counts(adata, _layer_key(layer))
     matrix, genes = _counts(adata, _layer_key(layer))
     references = [categories.index(g) for g in selected]
     keep, arms = _scbix.specific_markers(

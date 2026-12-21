@@ -23,6 +23,10 @@ CountMatrix = csr_matrix | csc_matrix | csr_array | csc_array
 
 _INDEX_DTYPES = (np.dtype(np.int32), np.dtype(np.int64))
 _RUST_COUNT_DTYPES = (np.float32, np.float64, np.int32, np.int64)
+_NOT_COUNTS = (
+    "counts must be finite, non-negative integers; normalised or scaled data is "
+    "not counts, select the raw counts layer"
+)
 
 
 def _layer_key(layer: LayerRef) -> str | None:
@@ -101,6 +105,19 @@ def _counts(
             raise ValueError("invalid compressed sparse count buffers")
         constructor = sparse.csr_matrix if matrix.format == "csr" else sparse.csc_matrix
         if matrix.has_canonical_format:
+            # Rust borrows the buffers, so they must be contiguous.
+            data, indices, offsets = map(
+                np.ascontiguousarray, (matrix.data, indices, offsets)
+            )
+            if any(
+                new is not old
+                for new, old in zip(
+                    (data, indices, offsets),
+                    (matrix.data, matrix.indices, matrix.indptr),
+                    strict=True,
+                )
+            ):
+                matrix = constructor((data, indices, offsets), shape=matrix.shape)
             if not cast and matrix.data.dtype in _RUST_COUNT_DTYPES:
                 _scbix.check_counts(matrix.data)
                 return matrix, genes
@@ -152,6 +169,6 @@ def _validate_count_values(values: np.ndarray) -> None:
         values.dtype.kind == "f"
         and (not np.all(np.isfinite(values)) or np.any(values != np.floor(values)))
     ):
-        raise ValueError("counts must be finite, non-negative integers")
+        raise ValueError(_NOT_COUNTS)
     if np.any(values >= 2**32):
         raise ValueError("counts must fit in uint32")

@@ -70,10 +70,11 @@ pub(crate) enum Against {
     Reference(usize),
 }
 
-/// The statistics of one group at one gene. `NaN` where the gene was filtered.
+/// The statistics of one group at one gene. `auroc` and `score` are `NaN` where
+/// the gene was filtered.
 #[derive(Clone, Copy)]
 struct Row {
-    /// Scanpy's log2 fold change, computed for filtered genes too.
+    /// Scanpy's log2 fold change.
     lfc: f32,
     /// AUROC of the group against the comparison cells.
     auroc: f32,
@@ -261,7 +262,7 @@ impl<'a> Sweep<'a> {
         }
         self.sum_total = self.sum.iter().sum();
         let expressed = entries.len() as u64;
-        if (0..n_groups).any(|g| self.proportions(g, expressed).is_some()) {
+        if (0..n_groups).any(|g| self.tested(g, expressed)) {
             entries.sort_unstable();
             self.twice.fill(0);
             match self.against {
@@ -342,17 +343,22 @@ impl<'a> Sweep<'a> {
         *below += r;
     }
 
-    /// Fractions of group `g` and of its comparison cells expressing the gene,
-    /// `None` if both miss `min_proportion`. `expressed` is the cells of any label
-    /// expressing it.
-    fn proportions(&self, g: usize, expressed: u64) -> Option<(f32, f32)> {
+    /// Fractions of group `g` and of its comparison cells expressing the gene.
+    /// `expressed` is the cells of any label expressing it.
+    fn proportions(&self, g: usize, expressed: u64) -> (f32, f32) {
         let (n2, nnz2) = match self.against {
             Against::Rest => (self.n_total - self.sizes[g], expressed - self.nnz[g]),
             Against::Reference(r) => (self.sizes[r], self.nnz[r]),
         };
         let pts = self.nnz[g] as f32 / self.sizes[g] as f32;
         let pts_rest = nnz2 as f32 / n2 as f32;
-        (pts >= self.min_proportion || pts_rest >= self.min_proportion).then_some((pts, pts_rest))
+        (pts, pts_rest)
+    }
+
+    /// Whether group `g` is tested: either side reaches `min_proportion`.
+    fn tested(&self, g: usize, expressed: u64) -> bool {
+        let (pts, pts_rest) = self.proportions(g, expressed);
+        pts >= self.min_proportion || pts_rest >= self.min_proportion
     }
 
     /// The statistics of group `g` from the accumulators.
@@ -368,15 +374,16 @@ impl<'a> Sweep<'a> {
             let down = (sum2 / n2).exp_m1() + 1e-9;
             (up / down).log2() as f32
         };
-        let Some((pts, pts_rest)) = self.proportions(g, expressed) else {
+        let (pts, pts_rest) = self.proportions(g, expressed);
+        if !self.tested(g, expressed) {
             return Row {
                 lfc,
                 auroc: f32::NAN,
-                pts: f32::NAN,
-                pts_rest: f32::NAN,
+                pts,
+                pts_rest,
                 score: f64::NAN,
             };
-        };
+        }
         let (twice_u, tie_term) = match self.against {
             Against::Rest => (
                 self.twice[g] - (self.sizes[g] * (self.sizes[g] + 1)) as u64,

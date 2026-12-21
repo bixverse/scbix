@@ -208,9 +208,9 @@ fn label_cells(members: &[&[usize]], n_cells: usize) -> (Vec<usize>, Vec<usize>)
 ///
 /// ### Returns
 ///
-/// A dict of `(n_groups, n_genes)` arrays: `lfc` (Scanpy's log2 fold change,
-/// computed for every gene, tested or not), `auroc`, `pts`, `pts_rest`,
-/// `scores`, `pvals`, `pvals_adj`. `NaN` where a gene was not tested.
+/// A dict of `(n_groups, n_genes)` arrays: `lfc` (Scanpy's log2 fold change),
+/// `pts`, `pts_rest`, given for every gene, and `auroc`, `scores`, `pvals`,
+/// `pvals_adj`, `NaN` where a gene was not tested.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn wilcoxon_dge<'py>(

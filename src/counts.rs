@@ -87,7 +87,7 @@ where
         return Err(if values.par_iter().all(is_integer) {
             "counts must fit in uint32"
         } else {
-            "counts must be finite, non-negative integers"
+            "counts must be finite, non-negative integers; normalised or scaled data is not counts, select the raw counts layer"
         });
     }
     // An all-zero matrix sends scDblFinder into an endless loop (0/0 library

@@ -205,8 +205,14 @@ def test_zero_genes_and_copy(adata):
 
 
 def test_min_proportion_masks_genes(adata):
-    scbix.tl.rank_genes_groups(adata, "grp", min_proportion=0.5)
-    assert np.isnan(adata.uns["rank_genes_groups"]["pvals"]["a"]).any()
+    """Filtered genes lose their test but keep their expression fractions."""
+    scbix.tl.rank_genes_groups(adata, "grp", min_proportion=0.5, pts=True)
+    res = adata.uns["rank_genes_groups"]
+    assert np.isnan(res["pvals"]["a"]).any()
+    full = scbix.tl.rank_genes_groups(adata, "grp", pts=True, copy=True)
+    assert full is not None
+    for name in ("pts", "pts_rest"):
+        pd.testing.assert_frame_equal(res[name], full.uns["rank_genes_groups"][name])
 
 
 @pytest.mark.parametrize(
@@ -225,6 +231,38 @@ def test_invalid_arguments(adata, kwargs, message):
         scbix.tl.rank_genes_groups(adata, **kwargs)  # ty: ignore[invalid-argument-type]
 
 
+def test_singleton_rest_rejected(adata):
+    """A group of all cells but one has no rest to test against."""
+    adata.obs["grp"] = pd.Categorical(
+        ["solo"] + ["x"] * (adata.n_obs - 1), categories=["solo", "x"]
+    )
+    with pytest.raises(ValueError, match="rest of x"):
+        scbix.tl.rank_genes_groups(adata, "grp", groups=["x"])
+
+
+def test_non_contiguous_buffers(adata):
+    """Strided canonical buffers are copied, not rejected."""
+    source = adata.layers["counts"]
+    strided = sparse.csr_matrix(
+        (
+            np.repeat(source.data, 2)[::2],
+            np.repeat(source.indices, 2)[::2],
+            np.repeat(source.indptr, 2)[::2],
+        ),
+        shape=source.shape,
+    )
+    assert strided.has_canonical_format
+    assert not strided.data.flags.c_contiguous
+    adata.layers["strided"] = strided
+    scbix.tl.rank_genes_groups(adata, "grp", key_added="contiguous")
+    scbix.tl.rank_genes_groups(adata, "grp", layer="strided", key_added="strided")
+    for field in ("names", "scores", "pvals", "logfoldchanges"):
+        np.testing.assert_array_equal(
+            adata.uns["strided"][field], adata.uns["contiguous"][field]
+        )
+    scbix.tl.find_specific_markers(adata, "grp", layer="strided")
+
+
 def test_singleton_group_rejected(adata):
     adata.obs["grp"] = pd.Categorical(
         ["solo"] + ["x"] * (adata.n_obs - 1), categories=["solo", "x"]
@@ -235,10 +273,10 @@ def test_singleton_group_rejected(adata):
 
 @pytest.mark.parametrize("fmt", [sparse.csr_matrix, np.asarray])
 def test_rejects_log_normalised_input(adata, fmt):
-    """Non-integer values are caught up front, on sparse and dense input alike."""
+    """Non-integer values are rejected, on sparse and dense input alike."""
     lognorm = np.log1p(adata.layers["counts"].toarray() / 3.0)
     adata.layers["counts"] = fmt(lognorm)
-    with pytest.raises(ValueError, match="not raw counts"):
+    with pytest.raises(ValueError, match="select the raw counts layer"):
         scbix.tl.rank_genes_groups(adata, "grp")
 
 
