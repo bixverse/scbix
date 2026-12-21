@@ -155,7 +155,7 @@ def test_malformed_compressed_counts_rejected_before_grouping(
     counts = adata.layers["counts"].asformat(sparse_format).copy()
     adata.layers["counts"] = counts
     getattr(counts, buffer)[-1] = -1
-    with pytest.raises(ValueError, match="invalid compressed sparse count buffers"):
+    with pytest.raises(ValueError, match="invalid compressed sparse buffers"):
         scdblfinder(adata, group_by="batch", verbose=False)
 
 
@@ -166,7 +166,7 @@ def test_fractional_sparse_index_buffers_are_rejected(scdblfinder_adata, buffer)
     values = getattr(counts, buffer).astype(np.float64)
     values[1] += 0.5
     setattr(counts, buffer, values)
-    with pytest.raises(ValueError, match="invalid compressed sparse count buffers"):
+    with pytest.raises(ValueError, match="invalid compressed sparse buffers"):
         _counts(scdblfinder_adata, "counts")
 
 

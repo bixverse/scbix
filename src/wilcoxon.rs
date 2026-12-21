@@ -9,8 +9,10 @@
 use bixverse_sc::sc_analysis::dge_pathway_scores::{
     DgeAurocMultiRes, calculate_dge_one_vs_many_auroc,
 };
+use bixverse_sc_data::prelude::ScDataErrors;
 use bixverse_sc_data::store::chunk::norm_value;
 use bixverse_sc_data::store::in_memory::{InMemoryCounts, NormLayer};
+use num_traits::ToPrimitive;
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1, ndarray::Array2};
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyDict};
 use rayon::prelude::*;
@@ -31,24 +33,15 @@ const CHUNK_CELLS: usize = 4096;
 /// sums are still added strictly in block order, so it does not change a bit.
 const GROUP_BLOCKS: usize = 16;
 
-/// Per-label sums of `ln1p(count / library_size * STORE_TARGET)`, `(n_genes, n_labels)`.
-///
-/// `labels` gives each cell's label. For every gene and label the values are
-/// summed in ascending cell order within blocks of [`CHUNK_CELLS`] cells, and the
-/// block sums are then added in block order. CSR parallelises over blocks of
-/// rows, [`GROUP_BLOCKS`] at a time, and CSC over genes. Both follow that same
-/// order, so CSR and CSC input of the same matrix (CSC with sorted indices) give
-/// identical bits.
-fn label_log_sums(
+/// Library size of every cell.
+fn library_sizes(
     values: &[u32],
     indices: &[i32],
     indptr: &[usize],
     is_csr: bool,
-    (n_cells, n_genes): (usize, usize),
-    labels: &[usize],
-    n_labels: usize,
-) -> Array2<f64> {
-    let library: Vec<f32> = if is_csr {
+    n_cells: usize,
+) -> Vec<f32> {
+    if is_csr {
         (0..n_cells)
             .into_par_iter()
             .map(|cell| {
@@ -60,16 +53,32 @@ fn label_log_sums(
             .collect()
     } else {
         let mut library = vec![0.0f32; n_cells];
-        let nnz = indptr[n_genes];
+        let nnz = *indptr.last().unwrap_or(&0);
         for (&cell, &v) in indices[..nnz].iter().zip(&values[..nnz]) {
             library[cell as usize] += v as f32;
         }
         library
-    };
-    let term = |k: usize, cell: usize| {
-        f64::from(norm_value(values[k] as f32, library[cell], STORE_TARGET))
-    };
+    }
+}
 
+/// Per-label sums of the ranked values, `(n_genes, n_labels)`.
+///
+/// `term(k, cell)` is the ranked value of stored entry `k`, which belongs to
+/// `cell`. `labels` gives each cell's label. For every gene and label the values
+/// are summed in ascending cell order within blocks of [`CHUNK_CELLS`] cells,
+/// and the block sums are then added in block order. CSR parallelises over
+/// blocks of rows, [`GROUP_BLOCKS`] at a time, and CSC over genes. Both follow
+/// that same order, so CSR and CSC input of the same matrix (CSC with sorted
+/// indices) give identical bits.
+fn label_sums(
+    indices: &[i32],
+    indptr: &[usize],
+    is_csr: bool,
+    (n_cells, n_genes): (usize, usize),
+    labels: &[usize],
+    n_labels: usize,
+    term: impl Fn(usize, usize) -> f64 + Sync,
+) -> Array2<f64> {
     let mut sums = vec![0.0f64; n_genes * n_labels];
     if is_csr {
         let n_blocks = n_cells.div_ceil(CHUNK_CELLS);
@@ -191,7 +200,7 @@ fn label_cells(members: &[&[usize]], n_cells: usize) -> (Vec<usize>, Vec<usize>)
 
 /// Mann-Whitney DGE of every group against the rest, or against `reference`.
 ///
-/// Ranks are taken on `ln1p(count / library_size * 1e4)`; `lfc` follows Scanpy.
+/// `lfc` follows Scanpy.
 ///
 /// ### Params
 ///
@@ -205,6 +214,9 @@ fn label_cells(members: &[&[usize]], n_cells: usize) -> (Vec<usize>, Vec<usize>)
 /// * `min_proportion` - A gene is tested if expressed in at least this
 ///   fraction of either side. `0.0` keeps every gene.
 /// * `tie_correct` - Correct the variance of the test for ties.
+/// * `normalise` - `data` holds raw counts, ranked as
+///   `ln1p(count / library_size * 1e4)`. Otherwise the values are ranked as
+///   stored and must be non-negative.
 ///
 /// ### Returns
 ///
@@ -225,6 +237,7 @@ pub(crate) fn wilcoxon_dge<'py>(
     reference: bool,
     min_proportion: f32,
     tie_correct: bool,
+    normalise: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let indptr = offsets(&indptr)?;
     let indices = indices.as_slice()?;
@@ -257,6 +270,7 @@ pub(crate) fn wilcoxon_dge<'py>(
                     against,
                     min_proportion,
                     tie_correct,
+                    normalise,
                 )
             })
         }};
@@ -294,6 +308,52 @@ fn stack<T: Copy>(rows: &[Vec<T>]) -> Array2<T> {
     Array2::from_shape_vec((rows.len(), n_cols), rows.concat()).expect("rows have equal length")
 }
 
+/// What `specific_markers` ranks.
+#[derive(FromPyObject)]
+pub(crate) enum MarkerValues<'py> {
+    /// Raw counts, ranked as `ln1p(count / library_size * 1e4)`.
+    Counts(PyReadonlyArray1<'py, u32>),
+    /// Non-negative values, ranked as stored.
+    Stored(PyReadonlyArray1<'py, f32>),
+}
+
+/// The borrowed values of [`MarkerValues`].
+#[derive(Clone, Copy)]
+enum Ranked<'a> {
+    /// Raw counts.
+    Counts(&'a [u32]),
+    /// Values ranked as stored.
+    Stored(&'a [f32]),
+}
+
+/// Run the bixverse one-vs-many engine on borrowed counts.
+#[allow(clippy::too_many_arguments)]
+fn one_vs_many<T: Copy + ToPrimitive + Send + Sync>(
+    matrix: Result<InMemoryCounts<'_, T, i32>, ScDataErrors>,
+    cache_transpose: bool,
+    groups: &[Vec<usize>],
+    references: &[usize],
+    min_proportion: f32,
+    alternative: &str,
+    tie_correct: bool,
+    verbose: usize,
+) -> Result<Vec<DgeAurocMultiRes>, String> {
+    let mut matrix = matrix.map_err(|err| err.to_string())?;
+    if cache_transpose {
+        matrix = matrix.with_minor_cache();
+    }
+    calculate_dge_one_vs_many_auroc(
+        &matrix.genes(),
+        groups,
+        references,
+        min_proportion,
+        alternative,
+        tie_correct,
+        verbose,
+    )
+    .map_err(|err| err.to_string())
+}
+
 /// Mann-Whitney DGE of every reference group against each other group separately.
 ///
 /// Reads the counts and takes the ranks as [`wilcoxon_dge`] does. Genes are
@@ -324,7 +384,7 @@ fn stack<T: Copy>(rows: &[Vec<T>]) -> Array2<T> {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn specific_markers<'py>(
     py: Python<'py>,
-    data: PyReadonlyArray1<'py, u32>,
+    data: MarkerValues<'py>,
     indices: PyReadonlyArray1<'py, i32>,
     indptr: PyReadonlyArray1<'py, i64>,
     shape: (usize, usize),
@@ -339,50 +399,82 @@ pub(crate) fn specific_markers<'py>(
     verbose: usize,
 ) -> PyResult<(Bound<'py, PyArray1<bool>>, Vec<Bound<'py, PyDict>>)> {
     let indptr = offsets(&indptr)?;
-    let values = data.as_slice()?;
     let indices = indices.as_slice()?;
+    let ranked = match &data {
+        MarkerValues::Counts(v) => Ranked::Counts(v.as_slice()?),
+        MarkerValues::Stored(v) => Ranked::Stored(v.as_slice()?),
+    };
 
     let arms = py
         .detach(|| -> Result<Vec<DgeAurocMultiRes>, String> {
             let sums = per_comparison.then(|| {
                 let members: Vec<&[usize]> = groups.iter().map(Vec::as_slice).collect();
-                let (labels, counts) = label_cells(&members, shape.0);
-                let n_labels = counts.len();
-                let sums =
-                    label_log_sums(values, indices, &indptr, is_csr, shape, &labels, n_labels);
-                (sums, counts)
+                let (labels, sizes) = label_cells(&members, shape.0);
+                let sum = |term: &(dyn Fn(usize, usize) -> f64 + Sync)| {
+                    label_sums(indices, &indptr, is_csr, shape, &labels, sizes.len(), term)
+                };
+                let sums = match ranked {
+                    Ranked::Counts(values) => {
+                        let library = library_sizes(values, indices, &indptr, is_csr, shape.0);
+                        sum(&|k, cell| {
+                            f64::from(norm_value(values[k] as f32, library[cell], STORE_TARGET))
+                        })
+                    }
+                    Ranked::Stored(values) => sum(&|k, _| f64::from(values[k])),
+                };
+                (sums, sizes)
             });
-            let mut matrix = InMemoryCounts::new(
-                values,
-                indices,
-                indptr,
-                is_csr,
-                shape,
-                NormLayer::Derived {
-                    target_size: STORE_TARGET,
-                },
-                None,
-            )
-            .map_err(|err| err.to_string())?;
-            if cache_transpose {
-                matrix = matrix.with_minor_cache();
-            }
-            let mut arms = calculate_dge_one_vs_many_auroc(
-                &matrix.genes(),
-                &groups,
-                &references,
-                min_proportion,
-                alternative,
-                tie_correct,
-                verbose,
-            )
-            .map_err(|err| err.to_string())?;
+            let mut arms = match ranked {
+                Ranked::Counts(values) => one_vs_many(
+                    InMemoryCounts::new(
+                        values,
+                        indices,
+                        indptr.clone(),
+                        is_csr,
+                        shape,
+                        NormLayer::Derived {
+                            target_size: STORE_TARGET,
+                        },
+                        None,
+                    ),
+                    cache_transpose,
+                    &groups,
+                    &references,
+                    min_proportion,
+                    alternative,
+                    tie_correct,
+                    verbose,
+                )?,
+                Ranked::Stored(values) => {
+                    // The engine checks integer counts beside a stored layer but
+                    // only ranks the layer, so placeholders stand in for them.
+                    let placeholders = vec![1u8; values.len()];
+                    one_vs_many(
+                        InMemoryCounts::new(
+                            &placeholders,
+                            indices,
+                            indptr.clone(),
+                            is_csr,
+                            shape,
+                            NormLayer::Stored(values),
+                            None,
+                        ),
+                        cache_transpose,
+                        &groups,
+                        &references,
+                        min_proportion,
+                        alternative,
+                        tie_correct,
+                        verbose,
+                    )?
+                }
+            };
             // The engine's fold change is a difference of log means; report Scanpy's.
-            if let Some((sums, counts)) = &sums {
+            if let Some((sums, sizes)) = &sums {
                 for (arm, &reference) in arms.iter_mut().zip(&references) {
                     let rivals = (0..groups.len()).filter(|&g| g != reference);
                     for (lfc, rival) in arm.lfc.iter_mut().zip(rivals) {
-                        *lfc = log2_fold_changes(sums, counts, reference, Some(rival))
+                        *lfc = log2_fold_changes(sums, sizes, reference, Some(rival))
                             .into_iter()
                             .zip(&arm.genes_to_keep)
                             .filter_map(|(value, &keep)| keep.then_some(value))

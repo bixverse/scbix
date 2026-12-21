@@ -138,6 +138,8 @@ def call(variant: str, adata, path: str, threads: int, groups: list[str]) -> flo
             "group",
             groups=selected,
             reference=reference,
+            layer="counts",
+            normalise=True,
         )
     elif engine == "scanpy":
         import scanpy as sc

@@ -17,6 +17,7 @@ mod wilcoxon;
 fn _scbix(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_function(wrap_pyfunction!(counts::check_counts, m)?)?;
+    m.add_function(wrap_pyfunction!(counts::check_values, m)?)?;
     m.add_function(wrap_pyfunction!(counts::counts_to_u32, m)?)?;
     m.add_function(wrap_pyfunction!(doublets::scdblfinder, m)?)?;
     m.add_function(wrap_pyfunction!(hotspot::hotspot_autocor, m)?)?;

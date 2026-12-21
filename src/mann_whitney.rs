@@ -1,4 +1,5 @@
-//! Mann-Whitney (Wilcoxon rank-sum) test of many groups at once, from raw counts.
+//! Mann-Whitney (Wilcoxon rank-sum) test of many groups at once, on raw counts
+//! or on non-negative values as stored.
 //!
 //! Every gene is sorted once and swept once. The sweep yields the rank sums, the
 //! tie terms and the per-group sums behind the fold change, for every group
@@ -167,6 +168,25 @@ impl LogNorm {
             self.table[cell * TABLE_COUNTS + count as usize - 1]
         } else {
             norm_value(count, self.library[cell], STORE_TARGET)
+        }
+    }
+}
+
+/// How stored values become the values ranked.
+enum Scale {
+    /// Ranked as stored. Non-negative, checked in Python.
+    Stored,
+    /// Raw counts, ranked as `ln1p(count / library_size * STORE_TARGET)`.
+    LogNorm(LogNorm),
+}
+
+impl Scale {
+    /// The ranked value of a non-zero stored value.
+    #[inline]
+    fn value(&self, cell: usize, stored: f32) -> f32 {
+        match self {
+            Self::Stored => stored,
+            Self::LogNorm(norm) => norm.value(cell, stored),
         }
     }
 }
@@ -507,10 +527,13 @@ fn csr_spans<T: Sync>(counts: &Counts<T>, labels: Labels, batches: &[Range<usize
 /// * `min_proportion` - A gene is tested if expressed in at least this fraction
 ///   of either side.
 /// * `tie_correct` - Correct the variance for ties.
+/// * `normalise` - Rank `ln1p(count / library_size * STORE_TARGET)` of raw
+///   counts instead of the values as stored.
 ///
 /// ### Returns
 ///
 /// The results of every group.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
     counts: &Counts<T>,
     labels: &[u32],
@@ -519,6 +542,7 @@ pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
     against: Against,
     min_proportion: f32,
     tie_correct: bool,
+    normalise: bool,
 ) -> Tables {
     let (n_cells, n_genes) = counts.shape;
     let labels = Labels {
@@ -528,7 +552,11 @@ pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
             Against::Reference(_) => sizes.len() as u32 - 1,
         },
     };
-    let norm = LogNorm::new(counts, labels);
+    let scale = if normalise {
+        Scale::LogNorm(LogNorm::new(counts, labels))
+    } else {
+        Scale::Stored
+    };
     let gene_nnz = if counts.is_csr {
         csr_gene_nnz(counts, labels)
     } else {
@@ -581,7 +609,7 @@ pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
                                 continue;
                             }
                             let end = &mut ends[counts.indices[k] as usize - genes.start];
-                            entries[*end] = pack(norm.value(cell, count), labels.of[cell]);
+                            entries[*end] = pack(scale.value(cell, count), labels.of[cell]);
                             *end += 1;
                         }
                     }
@@ -595,7 +623,7 @@ pub(crate) fn test_groups<T: AsPrimitive<f32> + Sync>(
                             let cell = counts.indices[k] as usize;
                             let count = counts.values[k].as_();
                             if labels.used(cell) && count > 0.0 {
-                                entries.push(pack(norm.value(cell, count), labels.of[cell]));
+                                entries.push(pack(scale.value(cell, count), labels.of[cell]));
                             }
                         }
                         sweep.gene(entries, n_groups, &mut out);
@@ -721,6 +749,7 @@ mod tests {
                 Against::Rest,
                 min_proportion,
                 tie_correct,
+                true,
             );
             let expected = calculate_dge_one_vs_rest_mann_whitney(
                 &engine.genes(),
@@ -743,6 +772,7 @@ mod tests {
                 Against::Reference(2),
                 min_proportion,
                 tie_correct,
+                true,
             );
             for row in 0..2 {
                 let expected = calculate_dge_grps_mann_whitney(

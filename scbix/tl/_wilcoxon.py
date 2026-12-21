@@ -10,7 +10,7 @@ from anndata import AnnData
 from beartype import beartype
 
 from .. import _scbix
-from .._validate import LayerRef, _counts, _layer_key
+from .._validate import LayerRef, _counts, _layer_key, _values
 
 _MIN_GROUP_CELLS = 2
 
@@ -62,7 +62,9 @@ def rank_genes_groups(
     *,
     groups: Literal["all"] | list[str] = "all",
     reference: str = "rest",
-    layer: LayerRef = "counts",
+    layer: LayerRef = None,
+    use_raw: bool = False,
+    normalise: bool = False,
     n_genes: int | None = None,
     tie_correct: bool = True,
     corr_method: Literal["benjamini-hochberg"] = "benjamini-hochberg",
@@ -75,32 +77,42 @@ def rank_genes_groups(
 
     Counterpart of ``scanpy.tl.rank_genes_groups(method="wilcoxon")``, and the
     result in ``adata.uns[key_added]`` is read by ``scanpy.get`` and
-    ``scanpy.pl.rank_genes_groups*``. The count buffers are borrowed, not
+    ``scanpy.pl.rank_genes_groups*``. As in Scanpy, ``X`` is read by default
+    and should hold log-normalised values. The buffers are borrowed, not
     copied, when they are canonical CSR or CSC: do not mutate ``adata``
     during the call.
 
     Differences from Scanpy:
 
-    * Ranks are taken on ``ln1p(count / library_size * 1e4)`` derived from the
-      raw counts, so pass raw integer counts, not ``X`` after ``log1p``. This
-      gives the same ranks as ``normalize_total(target_sum=1e4)`` + ``log1p``.
+    * ``use_raw`` defaults to ``False``, not to "use ``.raw`` if present".
+    * ``normalise=True`` ranks raw counts on the log1p CP10k scale without a
+      normalised copy of the matrix.
+    * Values are ranked in single precision. Negative values, i.e. scaled
+      data, are rejected.
     * Ties are corrected by default (Scanpy's default is ``tie_correct=False``).
       P-values use the normal approximation.
     * ``logfoldchanges`` follows Scanpy, ``log2((expm1(mean_group) + 1e-9) /
-      (expm1(mean_other) + 1e-9))``, with the means taken over the same
-      log1p CP10k values (``ln1p(count / library_size * 1e4)``) the ranks use.
-      It is computed for every gene, tested or not, and is not changed by
-      ``min_proportion``.
+      (expm1(mean_other) + 1e-9))``, with the means taken over the ranked
+      values. It is computed for every gene, tested or not, and is not changed
+      by ``min_proportion``.
     * Adjusted p-values are Benjamini-Hochberg over the tested genes.
 
     Args:
-        adata: In-memory AnnData with raw integer counts.
+        adata: In-memory AnnData.
         groupby: ``obs`` column defining the groups. Cells with a missing value
             are never tested, but, as in Scanpy, count as "rest".
         groups: ``"all"`` or the categories to test.
         reference: ``"rest"`` (every other cell, including cells in groups not
             listed in ``groups``) or one category to compare against.
-        layer: Layer name or AnnData accessor. Use ``None`` or ``A.X`` for X.
+        layer: Layer name or AnnData accessor. ``None`` or ``A.X`` reads
+            ``X``.
+        use_raw: Read ``adata.raw.X`` instead. Excludes ``layer``.
+        normalise: The selected matrix holds raw integer counts: rank
+            ``ln1p(count / library_size * 1e4)``, which gives the same ranks as
+            ``normalize_total(target_sum=1e4)`` + ``log1p``. Library sizes are
+            summed over the matrix's genes, so point it at all genes (a counts
+            layer before HVG subsetting, or ``.raw``). ``False`` ranks the values
+            as stored, which must be non-negative (log-normalised, not scaled).
         n_genes: Genes kept per group, ``None`` for all.
         tie_correct: Correct the variance of the test for ties. ``False`` gives
             Scanpy's default, with smaller absolute scores.
@@ -119,7 +131,7 @@ def rank_genes_groups(
         TypeError: If inputs have the wrong types.
         ValueError: If a group or the reference is unknown, a group or the cells
             it is compared against number fewer than two, or the matrix does not
-            contain raw integer counts.
+            hold non-negative values (raw integer counts with ``normalise``).
     """
     if n_genes is not None and n_genes < 1:
         raise ValueError("n_genes must be positive")
@@ -146,7 +158,10 @@ def rank_genes_groups(
     if not selected or small:
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
-    matrix, genes = _counts(adata, _layer_key(layer), cast=False)
+    if normalise:
+        matrix, genes = _counts(adata, _layer_key(layer), use_raw=use_raw, cast=False)
+    else:
+        matrix, genes = _values(adata, _layer_key(layer), use_raw)
     # Label the tested groups in order, then the reference, then other cells.
     # Against the rest those others count, unlabelled ones too, as in Scanpy.
     tested = [*selected, *([reference] if reference != "rest" else [])]
@@ -164,6 +179,7 @@ def rank_genes_groups(
         reference != "rest",
         min_proportion,
         tie_correct,
+        normalise,
     )
 
     # Scanpy orders genes by descending score; untested genes (NaN) go last.
@@ -185,8 +201,9 @@ def rank_genes_groups(
             "groupby": groupby,
             "reference": reference,
             "method": "wilcoxon",
-            "use_raw": False,
+            "use_raw": use_raw,
             "layer": _layer_key(layer),
+            "normalise": normalise,
             "corr_method": corr_method,
             "tie_correct": tie_correct,
         },
@@ -211,7 +228,9 @@ def find_specific_markers(
     groupby: str,
     *,
     groups: Literal["all"] | list[str] = "all",
-    layer: LayerRef = "counts",
+    layer: LayerRef = None,
+    use_raw: bool = False,
+    normalise: bool = False,
     alternative: Literal["greater", "less", "twosided"] = "greater",
     tie_correct: bool = True,
     min_proportion: float = 0.05,
@@ -227,8 +246,8 @@ def find_specific_markers(
     largest groups dominate. Here each group is tested against each other group
     (its rivals) on its own with the Wilcoxon (Mann-Whitney U) test, and the
     results are summarised per gene: a high ``min_auroc`` means the gene
-    separates the group from all of them. Counts are read, and ranks taken, as
-    in :func:`rank_genes_groups`.
+    separates the group from all of them. The matrix is read, and ranks taken,
+    as in :func:`rank_genes_groups`.
 
     Writes ``adata.uns[key_added]`` with the ``params`` and a ``summary`` data
     frame, one row per group and tested gene in ``var`` order:
@@ -241,12 +260,20 @@ def find_specific_markers(
     * ``max_p``, ``max_p_fdr``: the gene differs from every rival.
 
     Args:
-        adata: In-memory AnnData with raw integer counts.
+        adata: In-memory AnnData.
         groupby: ``obs`` column defining the groups. Cells with a missing value
             are ignored.
         groups: ``"all"`` or the categories to report. Every category stays a
             rival either way.
-        layer: Layer name or AnnData accessor. Use ``None`` or ``A.X`` for X.
+        layer: Layer name or AnnData accessor. ``None`` or ``A.X`` reads
+            ``X``.
+        use_raw: Read ``adata.raw.X`` instead. Excludes ``layer``.
+        normalise: The selected matrix holds raw integer counts: rank
+            ``ln1p(count / library_size * 1e4)``, which gives the same ranks as
+            ``normalize_total(target_sum=1e4)`` + ``log1p``. Library sizes are
+            summed over the matrix's genes, so point it at all genes (a counts
+            layer before HVG subsetting, or ``.raw``). ``False`` ranks the values
+            as stored, which must be non-negative (log-normalised, not scaled).
         alternative: Test alternative. ``"greater"`` asks for genes higher in the
             group.
         tie_correct: Correct the variance of the test for ties.
@@ -258,9 +285,9 @@ def find_specific_markers(
             ``pts`` and ``pts_rival``. It grows with the square of the number of
             groups. The engine holds these statistics either way, about 36 bytes
             per group, rival and tested gene; ``False`` only skips the data frame.
-        low_memory: The test reads gene by gene, so by default CSR counts are
+        low_memory: The test reads gene by gene, so by default CSR input is
             transposed once and the transpose is held for the call, about 12 bytes
-            per stored count on top of the input. ``True`` transposes block by
+            per stored value on top of the input. ``True`` transposes block by
             block instead, which is slower. The results are identical.
         key_added: Key in ``adata.uns``.
         copy: Return a modified copy instead of mutating ``adata``.
@@ -274,7 +301,8 @@ def find_specific_markers(
         TypeError: If inputs have the wrong types.
         ValueError: If a group is unknown, there are fewer than two categories,
             any category has fewer than two cells, no gene passes
-            ``min_proportion``, or the matrix does not contain raw integer counts.
+            ``min_proportion``, or the matrix does not hold non-negative values
+            (raw integer counts with ``normalise``).
 
     References:
         Soneson and Robinson, Nat Methods, 2018; Lun et al., F1000Research, 2016.
@@ -294,10 +322,16 @@ def find_specific_markers(
     if small:
         raise ValueError(f"need groups with at least 2 cells; too small: {small}")
 
-    matrix, genes = _counts(adata, _layer_key(layer))
+    if normalise:
+        matrix, genes = _counts(adata, _layer_key(layer), use_raw=use_raw)
+        data = matrix.data
+    else:
+        matrix, genes = _values(adata, _layer_key(layer), use_raw)
+        # The engine reads uint32 as counts and float32 as values.
+        data = matrix.data.astype(np.float32, copy=False)
     references = [categories.index(g) for g in selected]
     keep, arms = _scbix.specific_markers(
-        matrix.data,
+        data,
         matrix.indices.astype(np.int32, copy=False),
         matrix.indptr.astype(np.int64, copy=False),
         matrix.shape,
@@ -324,6 +358,8 @@ def find_specific_markers(
             "groupby": groupby,
             "method": "wilcoxon",
             "layer": _layer_key(layer),
+            "use_raw": use_raw,
+            "normalise": normalise,
             "alternative": alternative,
             "tie_correct": tie_correct,
             "min_proportion": min_proportion,

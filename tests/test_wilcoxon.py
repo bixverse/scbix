@@ -24,7 +24,10 @@ LFC_ATOL = 1e-5
 
 @pytest.fixture
 def adata() -> ad.AnnData:
-    """900 cells, three unbalanced groups, ties, a marker block and zero genes."""
+    """900 cells, three unbalanced groups, ties, a marker block and zero genes.
+
+    ``X`` holds log1p CP10k as Scanpy leaves it, ``counts`` the raw counts.
+    """
     rng = np.random.default_rng(0)
     n, g = 900, 120
     labels = rng.choice(["a", "b", "c"], n, p=[0.6, 0.3, 0.1])
@@ -33,7 +36,8 @@ def adata() -> ad.AnnData:
     rate[np.ix_(labels == "b", np.arange(20))] *= 4
     counts = rng.poisson(rate).astype(np.float32)
     counts[:, -5:] = 0
-    a = ad.AnnData(sparse.csr_matrix(counts))
+    lognorm = np.log1p(counts / counts.sum(axis=1, keepdims=True) * 1e4)
+    a = ad.AnnData(sparse.csr_matrix(lognorm.astype(np.float32)))
     a.obs["grp"] = pd.Categorical(labels)
     a.var_names = [f"G{i}" for i in range(g)]
     a.layers["counts"] = sparse.csr_matrix(counts)
@@ -43,23 +47,33 @@ def adata() -> ad.AnnData:
 def _scanpy_reference(adata, *, tie_correct=True, **kwargs):
     sc = pytest.importorskip("scanpy")
     ref = adata.copy()
-    sc.pp.normalize_total(ref, target_sum=1e4)
-    sc.pp.log1p(ref)
     sc.tl.rank_genes_groups(
         ref, "grp", method="wilcoxon", tie_correct=tie_correct, use_raw=False, **kwargs
     )
     return sc, ref
 
 
+def _source(adata, normalise):
+    """The matrix a call with ``normalise`` reads by default in these tests."""
+    return adata.layers["counts"] if normalise else adata.X
+
+
 @pytest.mark.parametrize("fmt", [sparse.csr_matrix, sparse.csc_matrix, np.asarray])
 @pytest.mark.parametrize("reference", ["rest", "a"])
 @pytest.mark.parametrize("tie_correct", [True, False])
-def test_matches_scanpy(adata, fmt, reference, tie_correct):
-    """Scores, p-values and rankings agree for sparse and dense input."""
+@pytest.mark.parametrize("normalise", [False, True])
+def test_matches_scanpy(adata, fmt, reference, tie_correct, normalise):
+    """Scores, p-values and rankings agree for sparse and dense input, on X or
+    on raw counts normalised on the fly."""
     sc, ref = _scanpy_reference(adata, reference=reference, tie_correct=tie_correct)
-    adata.layers["counts"] = fmt(adata.layers["counts"].toarray())
+    adata.layers["input"] = fmt(_source(adata, normalise).toarray())
     scbix.tl.rank_genes_groups(
-        adata, "grp", reference=reference, tie_correct=tie_correct
+        adata,
+        "grp",
+        reference=reference,
+        tie_correct=tie_correct,
+        layer="input",
+        normalise=normalise,
     )
     for group in ref.uns["rank_genes_groups"]["names"].dtype.names:
         want = sc.get.rank_genes_groups_df(ref, group).set_index("names")
@@ -82,19 +96,24 @@ def test_matches_scanpy(adata, fmt, reference, tie_correct):
 
 
 @pytest.mark.parametrize("reference", ["rest", "a"])
-def test_matches_scipy_on_engine_layer(adata, reference):
+@pytest.mark.parametrize("normalise", [False, True])
+def test_matches_scipy_on_engine_layer(adata, reference, normalise):
     """On the layer the engine ranks, scipy agrees to numerical precision.
 
-    The ~1e-3 gap to Scanpy is f32 rounding of log1p CP10k creating or breaking
-    ties, not the test: ranking the identical f32 layer closes it.
+    The ~1e-3 gap to Scanpy with ``normalise`` is f32 rounding of log1p CP10k
+    creating or breaking ties, not the test: ranking the identical f32 layer
+    closes it.
     """
     stats = pytest.importorskip("scipy.stats")
     counts = adata.layers["counts"].toarray().astype(np.float64)
-    lognorm = np.log1p(counts / counts.sum(axis=1, keepdims=True) * 1e4)
-    # Round to f32 as the engine does, then widen: scipy computes in the input dtype.
-    lognorm = lognorm.astype(np.float32).astype(np.float64)
+    # X is this layer, rounded to f32 as the engine does; widen it again, as
+    # scipy computes in the input dtype.
+    lognorm = adata.X.toarray().astype(np.float64)
     labels = adata.obs["grp"].to_numpy()
-    scbix.tl.rank_genes_groups(adata, "grp", reference=reference)
+    layer = "counts" if normalise else None
+    scbix.tl.rank_genes_groups(
+        adata, "grp", reference=reference, layer=layer, normalise=normalise
+    )
     res = adata.uns["rank_genes_groups"]
     expressed = np.flatnonzero(counts.sum(axis=0) > 0)
     for group in res["names"].dtype.names:
@@ -115,11 +134,8 @@ def test_matches_illico(adata):
     """illico, without continuity correction, is the same test."""
     illico = pytest.importorskip("illico")
     sc = pytest.importorskip("scanpy")
-    ref = adata.copy()
-    sc.pp.normalize_total(ref, target_sum=1e4)
-    sc.pp.log1p(ref)
     theirs = illico.asymptotic_wilcoxon(
-        ref, is_log1p=True, group_keys="grp", use_continuity=False
+        adata, is_log1p=True, group_keys="grp", use_continuity=False
     )
     scbix.tl.rank_genes_groups(adata, "grp")
     for group in ["a", "b", "c"]:
@@ -166,13 +182,14 @@ def test_unlabelled_cells_stay_in_rest(adata):
     np.testing.assert_allclose(got["scores"], want["scores"], atol=SCORE_ATOL)
 
 
-def test_unsorted_csc_matches_sorted(adata):
+@pytest.mark.parametrize("normalise", [False, True])
+def test_unsorted_csc_matches_sorted(adata, normalise):
     """Unsorted CSC indices give the same bits as sorted ones, and stay untouched.
 
     `_counts` returns a sorted copy; the fold-change sums follow index order,
     so this guards that the binding never sees unsorted buffers.
     """
-    csc = adata.layers["counts"].tocsc()
+    csc = _source(adata, normalise).tocsc()
     rng = np.random.default_rng(0)
     data, indices = csc.data.copy(), csc.indices.copy()
     for lo, hi in zip(csc.indptr[:-1], csc.indptr[1:], strict=True):
@@ -181,10 +198,11 @@ def test_unsorted_csc_matches_sorted(adata):
     shuffled = sparse.csc_matrix((data, indices, csc.indptr.copy()), shape=csc.shape)
     assert not shuffled.has_sorted_indices
 
-    adata.layers["counts"] = csc
-    scbix.tl.rank_genes_groups(adata, "grp", key_added="sorted")
-    adata.layers["counts"] = shuffled
-    scbix.tl.rank_genes_groups(adata, "grp", key_added="shuffled")
+    for key, matrix in [("sorted", csc), ("shuffled", shuffled)]:
+        adata.layers["input"] = matrix
+        scbix.tl.rank_genes_groups(
+            adata, "grp", layer="input", normalise=normalise, key_added=key
+        )
     np.testing.assert_array_equal(shuffled.indices, indices)
     for field in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
         want, got = adata.uns["sorted"][field], adata.uns["shuffled"][field]
@@ -240,9 +258,10 @@ def test_singleton_rest_rejected(adata):
         scbix.tl.rank_genes_groups(adata, "grp", groups=["x"])
 
 
-def test_non_contiguous_buffers(adata):
+@pytest.mark.parametrize("normalise", [False, True])
+def test_non_contiguous_buffers(adata, normalise):
     """Strided canonical buffers are copied, not rejected."""
-    source = adata.layers["counts"]
+    source = _source(adata, normalise)
     strided = sparse.csr_matrix(
         (
             np.repeat(source.data, 2)[::2],
@@ -253,14 +272,16 @@ def test_non_contiguous_buffers(adata):
     )
     assert strided.has_canonical_format
     assert not strided.data.flags.c_contiguous
-    adata.layers["strided"] = strided
-    scbix.tl.rank_genes_groups(adata, "grp", key_added="contiguous")
-    scbix.tl.rank_genes_groups(adata, "grp", layer="strided", key_added="strided")
+    for key, matrix in [("contiguous", source), ("strided", strided)]:
+        adata.layers["input"] = matrix
+        scbix.tl.rank_genes_groups(
+            adata, "grp", layer="input", normalise=normalise, key_added=key
+        )
     for field in ("names", "scores", "pvals", "logfoldchanges"):
         np.testing.assert_array_equal(
             adata.uns["strided"][field], adata.uns["contiguous"][field]
         )
-    scbix.tl.find_specific_markers(adata, "grp", layer="strided")
+    scbix.tl.find_specific_markers(adata, "grp", layer="input", normalise=normalise)
 
 
 def test_singleton_group_rejected(adata):
@@ -273,22 +294,59 @@ def test_singleton_group_rejected(adata):
 
 @pytest.mark.parametrize("fmt", [sparse.csr_matrix, np.asarray])
 def test_rejects_log_normalised_input(adata, fmt):
-    """Non-integer values are rejected, on sparse and dense input alike."""
-    lognorm = np.log1p(adata.layers["counts"].toarray() / 3.0)
-    adata.layers["counts"] = fmt(lognorm)
+    """With ``normalise``, non-integer values are rejected, sparse or dense."""
+    adata.layers["counts"] = fmt(adata.X.toarray())
     with pytest.raises(ValueError, match="select the raw counts layer"):
-        scbix.tl.rank_genes_groups(adata, "grp")
+        scbix.tl.rank_genes_groups(adata, "grp", layer="counts", normalise=True)
+
+
+@pytest.mark.parametrize("fmt", [sparse.csr_matrix, np.asarray])
+@pytest.mark.parametrize(
+    "function", [scbix.tl.rank_genes_groups, scbix.tl.find_specific_markers]
+)
+def test_rejects_scaled_input(adata, fmt, function):
+    """Negative values, from scaling, are rejected, as are non-finite ones."""
+    dense = adata.X.toarray()
+    for bad in (dense - dense.mean(axis=0), np.where(dense > 0, np.nan, 0.0)):
+        adata.X = fmt(bad)
+        with pytest.raises(ValueError, match="finite and non-negative"):
+            function(adata, "grp")
+
+
+def test_use_raw(adata):
+    """``use_raw`` ranks every gene of ``.raw`` after the object is subset."""
+    full = scbix.tl.rank_genes_groups(adata, "grp", copy=True)
+    assert full is not None
+    adata.raw = adata
+    hvg = adata[:, :60].copy()
+    scbix.tl.rank_genes_groups(hvg, "grp", use_raw=True)
+    for field in ("names", "scores", "pvals", "logfoldchanges"):
+        np.testing.assert_array_equal(
+            hvg.uns["rank_genes_groups"][field], full.uns["rank_genes_groups"][field]
+        )
+    with pytest.raises(ValueError, match="not both"):
+        scbix.tl.rank_genes_groups(hvg, "grp", use_raw=True, layer="counts")
+    hvg.raw = None
+    with pytest.raises(ValueError, match="raw is not set"):
+        scbix.tl.find_specific_markers(hvg, "grp", use_raw=True)
 
 
 @pytest.mark.parametrize("reference", ["rest", "a"])
 @pytest.mark.parametrize("min_proportion", [0.0, 0.3])
-def test_layouts_give_identical_results(adata, reference, min_proportion):
-    """CSR and CSC counts give the same value in every stored field."""
+@pytest.mark.parametrize("normalise", [False, True])
+def test_layouts_give_identical_results(adata, reference, min_proportion, normalise):
+    """CSR and CSC input give the same value in every stored field."""
     out = {}
     for fmt in ("csr", "csc"):
-        adata.layers["counts"] = adata.layers["counts"].asformat(fmt)
+        adata.layers["input"] = _source(adata, normalise).asformat(fmt)
         scbix.tl.rank_genes_groups(
-            adata, "grp", reference=reference, min_proportion=min_proportion, pts=True
+            adata,
+            "grp",
+            reference=reference,
+            min_proportion=min_proportion,
+            pts=True,
+            layer="input",
+            normalise=normalise,
         )
         out[fmt] = adata.uns["rank_genes_groups"]
     for field in ("names", "scores", "pvals", "pvals_adj", "logfoldchanges"):
@@ -300,15 +358,19 @@ def test_layouts_give_identical_results(adata, reference, min_proportion):
         pd.testing.assert_frame_equal(out["csr"][field], out["csc"][field])
 
 
-def test_stored_zeros_do_not_count_as_expressed(adata):
+@pytest.mark.parametrize("normalise", [False, True])
+def test_stored_zeros_do_not_count_as_expressed(adata, normalise):
     """An explicitly stored zero gives what an implicit one gives."""
-    plain = scbix.tl.rank_genes_groups(adata, "grp", pts=True, copy=True)
+    kwargs = {"layer": "input", "normalise": normalise, "pts": True}
+    dense = _source(adata, normalise).toarray()
+    adata.layers["input"] = sparse.csr_matrix(dense)
+    plain = scbix.tl.rank_genes_groups(adata, "grp", copy=True, **kwargs)
+    assert plain is not None
     for fmt in ("csr", "csc"):
-        dense = adata.layers["counts"].toarray()
         stored = sparse.csr_matrix(dense + 1.0)
         stored.data -= 1.0
-        adata.layers["counts"] = stored.asformat(fmt)
-        scbix.tl.rank_genes_groups(adata, "grp", pts=True)
+        adata.layers["input"] = stored.asformat(fmt)
+        scbix.tl.rank_genes_groups(adata, "grp", **kwargs)
         want, got = plain.uns["rank_genes_groups"], adata.uns["rank_genes_groups"]
         for group in want["scores"].dtype.names:
             np.testing.assert_array_equal(got["pvals"][group], want["pvals"][group])
@@ -345,7 +407,9 @@ for reference in ("rest", "a"):
         a.obs["grp"] = pd.Categorical(labels)
         a.var_names = [f"G{i}" for i in range(g)]
         a.layers["counts"] = matrix
-        scbix.tl.rank_genes_groups(a, "grp", reference=reference)
+        scbix.tl.rank_genes_groups(
+            a, "grp", reference=reference, layer="counts", normalise=True
+        )
         res = a.uns["rank_genes_groups"]["logfoldchanges"]
         table = np.stack([res[k] for k in res.dtype.names])
         np.save(f"{out}_{reference}_{name}.npy", table)
@@ -407,9 +471,7 @@ def test_specific_markers_match_rank_genes_groups(adata, tie_correct):
 def test_specific_markers_match_scipy(adata, alternative):
     """AUROC and p-values agree with scipy on the layer the engine ranks."""
     stats = pytest.importorskip("scipy.stats")
-    counts = adata.layers["counts"].toarray().astype(np.float64)
-    lognorm = np.log1p(counts / counts.sum(axis=1, keepdims=True) * 1e4)
-    lognorm = lognorm.astype(np.float32).astype(np.float64)
+    lognorm = adata.X.toarray().astype(np.float64)
     labels = adata.obs["grp"].to_numpy()
     scbix.tl.find_specific_markers(
         adata, "grp", alternative=alternative, per_comparison=True
@@ -465,14 +527,15 @@ def test_specific_markers_find_the_planted_block(adata):
 
 
 @pytest.mark.parametrize("fmt", [sparse.csc_matrix, np.asarray, None])
-def test_specific_markers_do_not_depend_on_layout(adata, fmt):
+@pytest.mark.parametrize("normalise", [False, True])
+def test_specific_markers_do_not_depend_on_layout(adata, fmt, normalise):
     """CSC, dense and `low_memory` CSR give the CSR result."""
-    scbix.tl.find_specific_markers(adata, "grp", per_comparison=True, key_added="csr")
+    kwargs = {"layer": "input", "normalise": normalise, "per_comparison": True}
+    adata.layers["input"] = _source(adata, normalise)
+    scbix.tl.find_specific_markers(adata, "grp", key_added="csr", **kwargs)
     if fmt is not None:
-        adata.layers["counts"] = fmt(adata.layers["counts"].toarray())
-    scbix.tl.find_specific_markers(
-        adata, "grp", per_comparison=True, low_memory=fmt is None
-    )
+        adata.layers["input"] = fmt(adata.layers["input"].toarray())
+    scbix.tl.find_specific_markers(adata, "grp", low_memory=fmt is None, **kwargs)
     for table in ["summary", "per_comparison"]:
         pd.testing.assert_frame_equal(
             adata.uns["csr"][table], adata.uns["specific_markers"][table]

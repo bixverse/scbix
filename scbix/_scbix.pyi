@@ -10,6 +10,9 @@ __version__: str
 def check_counts(
     values: NDArray[np.float32 | np.float64 | np.int32 | np.int64 | np.uint32],
 ) -> None: ...
+def check_values(
+    values: NDArray[np.float32 | np.float64 | np.int32 | np.int64 | np.uint32],
+) -> None: ...
 def counts_to_u32(
     values: NDArray[np.float32 | np.float64 | np.int32 | np.int64],
 ) -> NDArray[np.uint32]: ...
@@ -88,9 +91,10 @@ def wilcoxon_dge(
     reference: bool,
     min_proportion: float,
     tie_correct: bool,
+    normalise: bool,
 ) -> _WilcoxonResult: ...
 def specific_markers(
-    data: NDArray[np.uint32],
+    data: NDArray[np.uint32] | NDArray[np.float32],
     indices: NDArray[np.int32],
     indptr: NDArray[np.int64],
     shape: tuple[int, int],

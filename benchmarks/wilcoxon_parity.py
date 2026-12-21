@@ -119,7 +119,14 @@ def main(output):
         reference = "rest" if path == "rest" else "0"
         groups = cats if path == "rest" else [c for c in cats if c != "0"]
 
-        scbix.tl.rank_genes_groups(adata, "leiden", groups=groups, reference=reference)
+        scbix.tl.rank_genes_groups(
+            adata,
+            "leiden",
+            groups=groups,
+            reference=reference,
+            layer="counts",
+            normalise=True,
+        )
         sc.tl.rank_genes_groups(
             sc_adata,
             "leiden",

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from anndata import AnnData
 from scipy import sparse
@@ -43,8 +45,103 @@ def _rep_key(use_rep: RepRef) -> str:
     return use_rep.k
 
 
+def _selected(
+    adata: AnnData, layer: str | None, use_raw: bool = False
+) -> tuple[Any, tuple[str, ...]]:
+    """The two-dimensional matrix of ``layer``, ``X`` or ``raw.X``, and its genes.
+
+    Dense input comes back as an ``ndarray``, sparse input as it is stored.
+    """
+    if adata.isbacked:
+        raise ValueError("this requires an in-memory AnnData object")
+    if use_raw:
+        if layer is not None:
+            raise ValueError("pass either use_raw=True or a layer, not both")
+        if adata.raw is None:
+            raise ValueError("use_raw=True, but adata.raw is not set")
+        matrix, names = adata.raw.X, adata.raw.var_names
+    else:
+        if layer is not None and layer not in adata.layers:
+            available = ", ".join(map(str, adata.layers)) or "none"
+            raise ValueError(
+                f"layer {layer!r} not found; available layers: {available}"
+            )
+        matrix = adata.X if layer is None else adata.layers[layer]
+        names = adata.var_names
+    genes = tuple(map(str, names))
+
+    if matrix is None:
+        raise ValueError(f"the selected matrix for layer={layer!r} is empty")
+    if not sparse.issparse(matrix):
+        matrix = np.asarray(matrix)
+    if len(matrix.shape) != 2:
+        raise ValueError("the selected matrix must be two-dimensional")
+    n_obs, n_vars = matrix.shape
+    if n_obs == 0 or n_vars == 0:
+        raise ValueError("the selected matrix must have cells and genes")
+    if len(genes) != n_vars:
+        raise ValueError("the selected matrix does not match its var names")
+    return matrix, genes
+
+
+def _check_buffers(matrix: CountMatrix) -> None:
+    """Reject compressed sparse buffers that disagree with each other or the shape."""
+    n_obs, n_vars = matrix.shape
+    major, minor = (n_obs, n_vars) if matrix.format == "csr" else (n_vars, n_obs)
+    offsets, indices = matrix.indptr, matrix.indices
+    # SciPy's sparse kernels assume valid offsets, including when checking order.
+    if (
+        matrix.data.ndim != 1
+        or offsets.ndim != 1
+        or indices.ndim != 1
+        or offsets.dtype not in _INDEX_DTYPES
+        or indices.dtype not in _INDEX_DTYPES
+        or offsets.size != major + 1
+        or offsets[0] != 0
+        or offsets[-1] != indices.size
+        or indices.size != matrix.data.size
+        or np.any(offsets[1:] < offsets[:-1])
+        or (indices.size and (indices.min() < 0 or indices.max() >= minor))
+    ):
+        raise ValueError("invalid compressed sparse buffers")
+
+
+def _contiguous(matrix: CountMatrix) -> CountMatrix:
+    """The matrix, or a copy if Rust cannot borrow its buffers as they are."""
+    buffers = (matrix.data, matrix.indices, matrix.indptr)
+    if all(b.flags.c_contiguous for b in buffers):
+        return matrix
+    constructor = sparse.csr_matrix if matrix.format == "csr" else sparse.csc_matrix
+    return constructor(tuple(map(np.ascontiguousarray, buffers)), shape=matrix.shape)
+
+
+def _values(
+    adata: AnnData, layer: str | None, use_raw: bool
+) -> tuple[CountMatrix, tuple[str, ...]]:
+    """Resolve expression values to canonical CSR or CSC Rust can borrow.
+
+    The values are used as stored, so they must be finite and non-negative.
+    Canonical input of a dtype Rust reads comes back with its buffers shared.
+    """
+    matrix, genes = _selected(adata, layer, use_raw)
+    if not isinstance(matrix, CountMatrix):
+        matrix = sparse.csr_matrix(matrix)
+    else:
+        _check_buffers(matrix)
+        if not matrix.has_canonical_format:
+            matrix = matrix.copy()
+            matrix.sum_duplicates()
+    if matrix.data.dtype.kind not in "iuf":
+        raise TypeError("the selected matrix must contain real numeric values")
+    if matrix.data.dtype not in _RUST_COUNT_DTYPES:
+        matrix = matrix.astype(np.float32)
+    matrix = _contiguous(matrix)
+    _scbix.check_values(matrix.data)
+    return matrix, genes
+
+
 def _counts(
-    adata: AnnData, layer: str | None, *, cast: bool = True
+    adata: AnnData, layer: str | None, *, use_raw: bool = False, cast: bool = True
 ) -> tuple[CountMatrix, tuple[str, ...]]:
     """Resolve AnnData counts to canonical uint32 CSR or CSC.
 
@@ -52,27 +149,7 @@ def _counts(
     buffers shared; anything else is copied once. With ``cast=False`` canonical
     input of any dtype Rust reads is checked and comes back as it is.
     """
-    if adata.isbacked:
-        raise ValueError("counts require an in-memory AnnData object")
-
-    if layer is not None and layer not in adata.layers:
-        available = ", ".join(map(str, adata.layers)) or "none"
-        raise ValueError(f"layer {layer!r} not found; available layers: {available}")
-    matrix = adata.X if layer is None else adata.layers[layer]
-    genes = tuple(map(str, adata.var_names))
-
-    if matrix is None:
-        raise ValueError(f"the selected matrix for layer={layer!r} is empty")
-    if not sparse.issparse(matrix):
-        matrix = np.asarray(matrix)
-    if len(matrix.shape) != 2:
-        raise ValueError("the selected count matrix must be two-dimensional")
-
-    n_obs, n_vars = matrix.shape
-    if n_obs == 0 or n_vars == 0:
-        raise ValueError("the selected count matrix must have cells and genes")
-    if len(genes) != n_vars:
-        raise ValueError("the selected count matrix does not match its var names")
+    matrix, genes = _selected(adata, layer, use_raw)
     if isinstance(matrix, np.ndarray):
         counts = _checked_counts(matrix.ravel()).reshape(matrix.shape)
         return sparse.csr_matrix(counts), genes
@@ -86,47 +163,21 @@ def _counts(
             shape=entries.shape,
         )
     else:
-        major, minor = (n_obs, n_vars) if matrix.format == "csr" else (n_vars, n_obs)
-        offsets, indices = matrix.indptr, matrix.indices
-        # SciPy's sparse kernels assume valid offsets, including when checking order.
-        if (
-            matrix.data.ndim != 1
-            or offsets.ndim != 1
-            or indices.ndim != 1
-            or offsets.dtype not in _INDEX_DTYPES
-            or indices.dtype not in _INDEX_DTYPES
-            or offsets.size != major + 1
-            or offsets[0] != 0
-            or offsets[-1] != indices.size
-            or indices.size != matrix.data.size
-            or np.any(offsets[1:] < offsets[:-1])
-            or (indices.size and (indices.min() < 0 or indices.max() >= minor))
-        ):
-            raise ValueError("invalid compressed sparse count buffers")
+        _check_buffers(matrix)
         constructor = sparse.csr_matrix if matrix.format == "csr" else sparse.csc_matrix
         if matrix.has_canonical_format:
-            # Rust borrows the buffers, so they must be contiguous.
-            data, indices, offsets = map(
-                np.ascontiguousarray, (matrix.data, indices, offsets)
-            )
-            if any(
-                new is not old
-                for new, old in zip(
-                    (data, indices, offsets),
-                    (matrix.data, matrix.indices, matrix.indptr),
-                    strict=True,
-                )
-            ):
-                matrix = constructor((data, indices, offsets), shape=matrix.shape)
+            matrix = _contiguous(matrix)
             if not cast and matrix.data.dtype in _RUST_COUNT_DTYPES:
                 _scbix.check_counts(matrix.data)
                 return matrix, genes
             data = _checked_counts(matrix.data)
             if data is matrix.data:
                 return matrix, genes
-            return constructor((data, indices, offsets), shape=matrix.shape), genes
+            return constructor(
+                (data, matrix.indices, matrix.indptr), shape=matrix.shape
+            ), genes
         matrix = constructor(
-            (_wide_counts(matrix.data), indices.copy(), offsets.copy()),
+            (_wide_counts(matrix.data), matrix.indices.copy(), matrix.indptr.copy()),
             shape=matrix.shape,
         )
         matrix.sum_duplicates()

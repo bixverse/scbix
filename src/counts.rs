@@ -153,6 +153,49 @@ pub(crate) fn check_counts(py: Python<'_>, values: CountValues<'_>) -> PyResult<
     }
 }
 
+/// Check stored expression values: finite and non-negative.
+///
+/// ### Params
+///
+/// * `values` - C-contiguous stored values
+///
+/// ### Returns
+///
+/// `None`, or a `ValueError` naming the problem.
+#[pyfunction]
+pub(crate) fn check_values(py: Python<'_>, values: CountValues<'_>) -> PyResult<()> {
+    /// Check one borrowed array with the GIL released.
+    fn run<T>(py: Python<'_>, values: &PyReadonlyArray1<'_, T>) -> PyResult<()>
+    where
+        T: numpy::Element + AsPrimitive<f64> + Send + Sync,
+    {
+        let values = values.as_slice()?;
+        // NaN fails `>= 0.0`.
+        let valid = py.detach(|| {
+            values.par_chunks(CHUNK_SIZE).all(|chunk| {
+                chunk.iter().all(|&v| {
+                    let v: f64 = v.as_();
+                    v >= 0.0 && v.is_finite()
+                })
+            })
+        });
+        if valid {
+            Ok(())
+        } else {
+            Err(PyValueError::new_err(
+                "values must be finite and non-negative; scaled data is not supported",
+            ))
+        }
+    }
+    match &values {
+        CountValues::F32(v) => run(py, v),
+        CountValues::F64(v) => run(py, v),
+        CountValues::I32(v) => run(py, v),
+        CountValues::I64(v) => run(py, v),
+        CountValues::U32(v) => run(py, v),
+    }
+}
+
 /// Check stored counts and cast them to `uint32`.
 ///
 /// ### Params
