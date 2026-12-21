@@ -135,5 +135,23 @@ def _checked_counts(values: np.ndarray) -> np.ndarray:
         if not values.any():
             raise ValueError("the selected count matrix is all zero")
         return values
-    dtype = values.dtype if values.dtype in _RUST_COUNT_DTYPES else np.float64
-    return _scbix.counts_to_u32(np.ascontiguousarray(values, dtype=dtype))
+    if values.dtype in _RUST_COUNT_DTYPES:
+        return _scbix.counts_to_u32(np.ascontiguousarray(values))
+    # No float64 detour: it would round fractional np.longdouble counts first.
+    _validate_count_values(values)
+    return values.astype(np.uint32)
+
+
+def _validate_count_values(values: np.ndarray) -> None:
+    """Reject anything that does not cast losslessly to uint32, or is all zero."""
+    # An all-zero matrix sends scDblFinder into an endless loop (0/0 library
+    # ratio) and panics Hotspot.
+    if not values.any():
+        raise ValueError("the selected count matrix is all zero")
+    if np.any(values < 0) or (
+        values.dtype.kind == "f"
+        and (not np.all(np.isfinite(values)) or np.any(values != np.floor(values)))
+    ):
+        raise ValueError("counts must be finite, non-negative integers")
+    if np.any(values >= 2**32):
+        raise ValueError("counts must fit in uint32")

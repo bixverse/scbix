@@ -374,6 +374,8 @@ def test_native_result_contract(scdblfinder_adata):
         ("float64", np.nan, "non-negative integer"),
         ("float64", np.inf, "non-negative integer"),
         ("float64", float(2**32), "fit in uint32"),
+        # 80-bit on x86-64, where a float64 cast would round this to 1.
+        ("longdouble", 1 + np.finfo(np.longdouble).eps, "non-negative integer"),
     ],
 )
 def test_canonical_sparse_counts_reject_lossy_casts(
