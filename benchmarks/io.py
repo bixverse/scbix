@@ -9,6 +9,7 @@ import gzip
 import json
 import shutil
 import sys
+from functools import partial
 from importlib import import_module
 from pathlib import Path
 from statistics import median
@@ -44,8 +45,11 @@ def reader(implementation: str, case: str) -> Any:
     """Import and return one reader function."""
     _, scbix_name, module, baseline_name = CASES[case]
     if implementation == "scbix":
-        return getattr(import_module("scbix.io"), scbix_name)
-    return getattr(import_module(module), baseline_name)
+        read = getattr(import_module("scbix.io"), scbix_name)
+    else:
+        read = getattr(import_module(module), baseline_name)
+    # Both 10x readers expect gzipped files unless told otherwise.
+    return partial(read, compressed=False) if case == "10x_mtx" else read
 
 
 def timed_read(implementation: str, case: str, path: Path) -> dict[str, Any]:
