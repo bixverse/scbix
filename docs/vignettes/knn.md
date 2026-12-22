@@ -14,8 +14,6 @@ From the repository root, install the locked environment with CPython 3.13.
 uv sync --locked --python 3.13 --extra knn --group dev --group vignettes
 export OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 NUMBA_NUM_THREADS=4
 uv run --no-sync python benchmarks/knn.py HnswIndex --metric euclidean
-uv run --no-sync python run_benchmarks.py
-uv run --no-sync python -m benchmarks.render
 uv run --no-sync ty check benchmarks/knn.py
 uv run --no-sync pytest tests/test_benchmark_knn.py benchmarks/test_knn_vram.py
 ```
@@ -202,11 +200,7 @@ Notes:
   ~400–600 MiB host overhead.
 
 The full machine-readable records (fit, query, graph, RSS, VRAM, distance
-ratios, embedding hashes) are in `benchmarks/results/knn-new.jsonl`. The block
-below is regenerated from that file by `python -m benchmarks.render`.
-
-<!-- BEGIN results -->
-<!-- END results -->
+ratios, embedding hashes) are in `benchmarks/results/knn-new.jsonl`.
 
 ### Hardware limitations and missing real-data cases
 

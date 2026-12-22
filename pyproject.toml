@@ -68,15 +68,6 @@ docs = [
     "edge-rs[anndata]>=0.4.0; python_version >= '3.11'",
     "bonsai-rs[anndata]>=0.4.1",
 ]
-# `benchmarks/io.py`, `benchmarks/embeddings.py` and `benchmarks/render.py`.
-bench = [
-    "click>=8.1",
-    "matplotlib>=3.8",
-    "scikit-learn>=1.5",
-    "scanpy>=1.13; python_version >= '3.13'",
-    "zarr>=2.18",
-    "manifolds-rs[anndata]>=0.10.0",
-]
 # Executes `docs/vignettes/*.py` into their `.ipynb` twins: `dev/vignettes.py`.
 vignettes = [
     "click>=8.1",
