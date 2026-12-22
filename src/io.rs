@@ -1,8 +1,9 @@
 //! Readers behind `scbix.io`.
 //!
-//! h5ad and Zarr arrays are decoded by bixverse-sc-data, chunks in parallel,
-//! in the type they are stored in. mtx goes through its parallel text parser.
-//! Every buffer moves into numpy without a copy.
+//! h5ad and Zarr arrays are decoded by bixverse-sc-data in their stored type,
+//! narrow integers widened to 32 bits; gzip h5ad chunks inflate in parallel.
+//! mtx goes through its parallel text parser. Every buffer moves into numpy
+//! without a copy.
 
 use std::path::PathBuf;
 

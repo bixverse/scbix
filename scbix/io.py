@@ -1,10 +1,10 @@
 """Fast readers for h5ad, Zarr and Matrix Market (mtx) files.
 
 Drop-in for ``anndata.read_h5ad``, ``anndata.read_zarr``, ``scanpy.read_mtx``
-and ``scanpy.read_10x_mtx``. Sparse matrices (``X``, layers, ``raw/X``,
-``obsp``, ...) are decoded in Rust, chunks in parallel, straight into the
-buffers scipy wraps, so peak memory stays close to the stored nnz. Everything
-else goes through ``anndata``'s own element readers.
+and ``scanpy.read_10x_mtx``. In h5ad and Zarr, sparse matrices (``X``,
+layers, ``raw/X``, ``obsp``, ...) are decoded in Rust straight into the
+buffers scipy wraps, and everything else goes through ``anndata``'s own
+element readers. mtx files are parsed in parallel in Rust.
 """
 
 from __future__ import annotations
@@ -81,13 +81,19 @@ def read_h5ad(filename: str | PathLike[str]) -> AnnData:
     """Read an h5ad file into memory.
 
     Same result as ``anndata.read_h5ad(filename)``. Sparse matrices are read
-    by Rust with parallel chunk decompression (gzip, plus lzf and blosc).
+    by Rust: gzip chunks decompress in parallel, uncompressed datasets are read
+    directly. lzf and blosc filters are not supported; read those files with
+    anndata.
 
     Args:
         filename: Path to the ``.h5ad`` file.
 
     Returns:
         The AnnData object.
+
+    Raises:
+        ValueError: If the file uses the pre-0.7 AnnData layout, or a sparse
+            matrix uses an unsupported filter.
     """
     path = Path(filename)
     with h5py.File(path, "r") as f:
@@ -106,6 +112,9 @@ def read_zarr(store: str | PathLike[str]) -> AnnData:
 
     Returns:
         The AnnData object.
+
+    Raises:
+        ValueError: If the store uses the pre-0.7 AnnData layout.
     """
     import zarr
 
@@ -135,6 +144,9 @@ def read_mtx(filename: str | PathLike[str]) -> AnnData:
 
     Returns:
         The AnnData object with a CSR ``X``.
+
+    Raises:
+        ValueError: If a value is not a non-negative integral count.
     """
     return AnnData(X=_mtx_csr(Path(filename), cells_as_rows=True))
 
@@ -176,6 +188,9 @@ def read_10x_mtx(
 
     Returns:
         The AnnData object.
+
+    Raises:
+        ValueError: If a matrix value is not a non-negative integral count.
     """
     path = Path(path)
     prefix = prefix or ""
