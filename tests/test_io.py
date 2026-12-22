@@ -70,6 +70,7 @@ def test_read_h5ad_matches_anndata(adata, tmp_path, compression):
 
 
 def test_read_zarr_matches_anndata(adata, tmp_path):
+    pytest.importorskip("zarr")
     path = tmp_path / "a.zarr"
     adata.write_zarr(path)
     _assert_same(sio.read_zarr(path), ad.read_zarr(path))

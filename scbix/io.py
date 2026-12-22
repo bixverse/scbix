@@ -19,7 +19,6 @@ import h5py
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-import zarr
 from anndata import AnnData
 from anndata.experimental import read_dispatched
 from beartype import beartype
@@ -52,8 +51,10 @@ def _narrow_indptr(indices: np.ndarray, indptr: np.ndarray) -> np.ndarray:
 
 
 @beartype(conf=CONF)
-def _read_store(path: Path, root: h5py.File | zarr.Group) -> AnnData:
+def _read_store(path: Path, root: Any) -> AnnData:
     """Read an AnnData from an open h5ad file or Zarr group."""
+    # `root` is an h5py.File or a zarr.Group, typed Any because zarr is not a
+    # dependency: anndata on Python 3.10 does not pull it in.
     if any(key.startswith("raw.") for key in root):
         msg = f"{path} uses the pre-0.7 AnnData layout, read it with anndata"
         raise ValueError(msg)
@@ -106,6 +107,8 @@ def read_zarr(store: str | PathLike[str]) -> AnnData:
     Returns:
         The AnnData object.
     """
+    import zarr
+
     path = Path(store)
     return _read_store(path, zarr.open_group(path, mode="r"))
 
