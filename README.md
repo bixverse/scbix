@@ -79,8 +79,8 @@ adata = sb.io.read_10x_mtx("filtered_feature_bc_matrix/")
 ```
 
 Sparse matrices (`X`, layers, `raw.X`, `obsp`) are decoded in Rust, gzip h5ad
-chunks in parallel (lzf and blosc h5ad are not supported); `obs`, `var` and
-the rest go through anndata. mtx files
+chunks in parallel, lzf and blosc serially; `obs`, `var` and the rest go
+through anndata. mtx files
 (plain or gzipped) are parsed in parallel and must hold integral counts. See the
 [readers documentation](docs/api/io.md).
 

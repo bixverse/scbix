@@ -81,9 +81,8 @@ def read_h5ad(filename: str | PathLike[str]) -> AnnData:
     """Read an h5ad file into memory.
 
     Same result as ``anndata.read_h5ad(filename)``. Sparse matrices are read
-    by Rust: gzip chunks decompress in parallel, uncompressed datasets are read
-    directly. lzf and blosc filters are not supported; read those files with
-    anndata.
+    by Rust: gzip chunks decompress in parallel; uncompressed, lzf and blosc
+    datasets are read serially through HDF5.
 
     Args:
         filename: Path to the ``.h5ad`` file.
@@ -93,7 +92,7 @@ def read_h5ad(filename: str | PathLike[str]) -> AnnData:
 
     Raises:
         ValueError: If the file uses the pre-0.7 AnnData layout, or a sparse
-            matrix uses an unsupported filter.
+            matrix uses a filter other than gzip, lzf or blosc.
     """
     path = Path(filename)
     with h5py.File(path, "r") as f:

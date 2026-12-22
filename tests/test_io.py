@@ -4,6 +4,7 @@ import gzip
 import shutil
 
 import anndata as ad
+import h5py
 import numpy as np
 import pandas as pd
 import pytest
@@ -62,10 +63,30 @@ def _assert_same(got: ad.AnnData, want: ad.AnnData) -> None:
     assert got.uns["note"] == want.uns["note"]
 
 
-@pytest.mark.parametrize("compression", [None, "gzip"])
+@pytest.mark.parametrize("compression", [None, "gzip", "lzf"])
 def test_read_h5ad_matches_anndata(adata, tmp_path, compression):
     path = tmp_path / "a.h5ad"
     adata.write_h5ad(path, compression=compression)
+    _assert_same(sio.read_h5ad(path), ad.read_h5ad(path))
+
+
+@pytest.mark.parametrize("cname", ["lz4", "zstd", "zlib"])
+def test_read_h5ad_blosc_matrices(adata, tmp_path, cname):
+    # Blosc on the sparse arrays only: anndata cannot read blosc strings back.
+    hdf5plugin = pytest.importorskip("hdf5plugin")
+    path = tmp_path / "a.h5ad"
+    adata.write_h5ad(path)
+    with h5py.File(path, "a") as f:
+        for group in ["X", "layers/csc", "raw/X"]:
+            for key in ["data", "indices", "indptr"]:
+                values = f[group][key][:]
+                del f[group][key]
+                f[group].create_dataset(
+                    key,
+                    data=values,
+                    chunks=(min(64, len(values)),),
+                    **hdf5plugin.Blosc(cname=cname),
+                )
     _assert_same(sio.read_h5ad(path), ad.read_h5ad(path))
 
 
