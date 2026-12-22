@@ -63,7 +63,7 @@ impl Values {
     /// ### Returns
     ///
     /// The numpy array, owning the buffer.
-    fn into_numpy(self, py: Python<'_>) -> Bound<'_, PyAny> {
+    fn into_numpy<'py>(self, py: Python<'py>) -> Bound<'py, PyAny> {
         match self {
             Self::I32(v) => v.into_pyarray(py).into_any(),
             Self::I64(v) => v.into_pyarray(py).into_any(),
@@ -85,11 +85,11 @@ impl Values {
 ///
 /// `(data, indices, indptr)` in their stored types.
 #[pyfunction]
-pub fn read_sparse_arrays(
-    py: Python<'_>,
+pub fn read_sparse_arrays<'py>(
+    py: Python<'py>,
     path: PathBuf,
     group: &str,
-) -> PyResult<(Bound<'_, PyAny>, Bound<'_, PyAny>, Bound<'_, PyAny>)> {
+) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyAny>, Bound<'py, PyAny>)> {
     let (data, indices, indptr) = py
         .detach(|| {
             let file = AnnFile::open(&path).map_err(|err| err.to_string())?;
@@ -106,8 +106,20 @@ pub fn read_sparse_arrays(
             Ok::<_, String>((read("data")?, read("indices")?, read("indptr")?))
         })
         .map_err(PyValueError::new_err)?;
-    Ok((data.into_numpy(py), indices.into_numpy(py), indptr.into_numpy(py)))
+    Ok((
+        data.into_numpy(py),
+        indices.into_numpy(py),
+        indptr.into_numpy(py),
+    ))
 }
+
+/// `(data, indices, indptr, shape)` of a CSR handed to Python.
+type PyCsr<'py> = (
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    (usize, usize),
+);
 
 /// Read an mtx file as a cells x genes CSR.
 ///
@@ -121,19 +133,11 @@ pub fn read_sparse_arrays(
 /// `(data, indices, indptr, shape)`: `float32` counts, `int32` gene indices,
 /// `int64` offsets.
 #[pyfunction]
-pub fn read_mtx(
-    py: Python<'_>,
-    path: PathBuf,
-    cells_as_rows: bool,
-) -> PyResult<(
-    Bound<'_, PyAny>,
-    Bound<'_, PyAny>,
-    Bound<'_, PyAny>,
-    (usize, usize),
-)> {
+pub fn read_mtx<'py>(py: Python<'py>, path: PathBuf, cells_as_rows: bool) -> PyResult<PyCsr<'py>> {
     let (data, indices, indptr, shape) = py
         .detach(|| {
-            let csr = read_mtx_csr::<_, f32>(&path, cells_as_rows).map_err(|err| err.to_string())?;
+            let csr =
+                read_mtx_csr::<_, f32>(&path, cells_as_rows).map_err(|err| err.to_string())?;
             if csr.shape.1 > i32::MAX as usize {
                 return Err(format!("{} genes do not fit int32 indices", csr.shape.1));
             }

@@ -12,7 +12,7 @@ from __future__ import annotations
 import csv
 from os import PathLike
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import anndata
 import h5py
@@ -36,23 +36,19 @@ _INT32_MAX = np.iinfo(np.int32).max
 
 
 @beartype(conf=CONF)
-def _compressed(
-    cls: type[sp.csr_matrix] | type[sp.csc_matrix],
-    data: np.ndarray,
-    indices: np.ndarray,
-    indptr: np.ndarray,
-    shape: tuple[int, int],
-) -> sp.csr_matrix | sp.csc_matrix:
-    """Wrap the three buffers without a copy."""
-    # scipy scans every index to pick a common index dtype when the two
-    # differ, so narrow indptr (small) to match int32 indices up front.
+def _narrow_indptr(indices: np.ndarray, indptr: np.ndarray) -> np.ndarray:
+    """Match indptr to int32 indices where it fits.
+
+    scipy scans every index to pick a common index dtype when the two differ,
+    so narrowing indptr (small) up front keeps the wrap free.
+    """
     if (
         indices.dtype == np.int32
         and indptr.dtype != np.int32
         and indptr[-1] <= _INT32_MAX
     ):
-        indptr = indptr.astype(np.int32)
-    return cls((data, indices, indptr), shape=shape, copy=False)
+        return indptr.astype(np.int32)
+    return indptr
 
 
 @beartype(conf=CONF)
@@ -64,15 +60,19 @@ def _read_store(path: Path, root: h5py.File | zarr.Group) -> AnnData:
 
     def callback(read_func: Any, elem_name: str, elem: Any, *, iospec: Any) -> Any:
         if iospec.encoding_type == "anndata" or elem_name.endswith("/"):
-            return AnnData(**{k: read_dispatched(elem[k], callback) for k in elem})
+            elems: dict[str, Any] = {
+                k: read_dispatched(elem[k], callback) for k in elem
+            }
+            return AnnData(**elems)
         cls = _SPARSE.get(iospec.encoding_type)
         if cls is None:
             return read_func(elem)
         data, indices, indptr = _scbix.read_sparse_arrays(path, elem_name.lstrip("/"))
-        shape = tuple(int(n) for n in elem.attrs["shape"])
-        return _compressed(cls, data, indices, indptr, shape)
+        n_rows, n_cols = (int(n) for n in elem.attrs["shape"])
+        indptr = _narrow_indptr(indices, indptr)
+        return cls((data, indices, indptr), shape=(n_rows, n_cols), copy=False)
 
-    return read_dispatched(root, callback=callback)
+    return cast("AnnData", read_dispatched(root, callback=callback))
 
 
 @beartype(conf=CONF)
@@ -114,7 +114,8 @@ def read_zarr(store: str | PathLike[str]) -> AnnData:
 def _mtx_csr(path: Path, *, cells_as_rows: bool) -> sp.csr_matrix:
     """Parse an mtx file into a cells x genes float32 CSR."""
     data, indices, indptr, shape = _scbix.read_mtx(path, cells_as_rows)
-    return _compressed(sp.csr_matrix, data, indices, indptr, shape)
+    indptr = _narrow_indptr(indices, indptr)
+    return sp.csr_matrix((data, indices, indptr), shape=shape, copy=False)
 
 
 @beartype(conf=CONF)
