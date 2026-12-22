@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+**Features**
+
+- `io.read_h5ad`, `io.read_zarr`, `io.read_mtx` and `io.read_10x_mtx` read the same AnnData as `anndata.read_h5ad`, `anndata.read_zarr`, `sc.read_mtx` and `sc.read_10x_mtx`, with the sparse matrices decoded in Rust. `io.read_zarr` needs zarr installed.
+
+**Dependencies**
+
+- bixverse-sc and bixverse-sc-data 0.15.2.
+
 ## 0.3.0
 
 **Breaking**
