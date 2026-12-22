@@ -25,12 +25,12 @@ num-traits = "0.2"
 rayon = "1.12"
 
 # Until bixverse-rs 0.15.2 is released: the in-memory mtx reader and the
-# stored dtype of AnnArray live on its `feat-pub-i/p` branch.
+# stored dtype of AnnArray live on its `feat-r-param-conversions` branch.
 [patch.crates-io]
-bixverse-core = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-core" }
-bixverse-sc = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sc" }
-bixverse-sc-data = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sc-data" }
-bixverse-sparse = { path = "/Users/gregorlueg/repos/shared/bixverse-rs/crates/bixverse-sparse" }
+bixverse-core = { git = "https://github.com/bixverse/bixverse-rs", branch = "feat-r-param-conversions" }
+bixverse-sc = { git = "https://github.com/bixverse/bixverse-rs", branch = "feat-r-param-conversions" }
+bixverse-sc-data = { git = "https://github.com/bixverse/bixverse-rs", branch = "feat-r-param-conversions" }
+bixverse-sparse = { git = "https://github.com/bixverse/bixverse-rs", branch = "feat-r-param-conversions" }
 
 [profile.release]
 lto = "thin"

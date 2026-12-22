@@ -211,7 +211,8 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bixverse-core"
-version = "0.15.1"
+version = "0.15.2"
+source = "git+https://github.com/bixverse/bixverse-rs?branch=feat-r-param-conversions#4b59b9d03480c1295663c7469e14ab2ae2c9c166"
 dependencies = [
  "ann-search-rs",
  "approx 0.7.0",
@@ -235,7 +236,8 @@ dependencies = [
 
 [[package]]
 name = "bixverse-methods"
-version = "0.15.1"
+version = "0.15.2"
+source = "git+https://github.com/bixverse/bixverse-rs?branch=feat-r-param-conversions#4b59b9d03480c1295663c7469e14ab2ae2c9c166"
 dependencies = [
  "ann-search-rs",
  "approx 0.7.0",
@@ -257,7 +259,8 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc"
-version = "0.15.1"
+version = "0.15.2"
+source = "git+https://github.com/bixverse/bixverse-rs?branch=feat-r-param-conversions#4b59b9d03480c1295663c7469e14ab2ae2c9c166"
 dependencies = [
  "ann-search-rs",
  "approx 0.7.0",
@@ -281,7 +284,8 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sc-data"
-version = "0.15.1"
+version = "0.15.2"
+source = "git+https://github.com/bixverse/bixverse-rs?branch=feat-r-param-conversions#4b59b9d03480c1295663c7469e14ab2ae2c9c166"
 dependencies = [
  "approx 0.7.0",
  "bincode",
@@ -317,7 +321,8 @@ dependencies = [
 
 [[package]]
 name = "bixverse-sparse"
-version = "0.15.1"
+version = "0.15.2"
+source = "git+https://github.com/bixverse/bixverse-rs?branch=feat-r-param-conversions#4b59b9d03480c1295663c7469e14ab2ae2c9c166"
 dependencies = [
  "bincode",
  "num-traits",
