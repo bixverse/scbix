@@ -922,6 +922,34 @@
   
   
     <li class="md-nav__item">
+      <a href="api/io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="api/knn/" class="md-nav__link">
         
   
@@ -1101,16 +1129,29 @@ results back to h5ad.</p>
 <td>none</td>
 <td>shipped</td>
 </tr>
+<tr>
+<td><a href="api/io/"><code>io.read_h5ad</code>, <code>io.read_zarr</code>, <code>io.read_mtx</code>, <code>io.read_10x_mtx</code></a></td>
+<td>bixverse</td>
+<td>none</td>
+<td>shipped</td>
+</tr>
+<tr>
+<td><a href="api/knn/"><code>knn.HnswIndex</code>, <code>knn.IvfIndex</code>, <code>knn.PipnnIndex</code>, <code>knn.NNDescentIndex</code>, <code>knn.ExhaustiveIndex</code></a></td>
+<td><a href="https://github.com/bixverse/ann-search-rs">ann-search</a></td>
+<td><code>knn</code></td>
+<td>shipped</td>
+</tr>
 </tbody>
 </table>
 <p>The re-exported functions are the sibling package's own: same signature, same
 docstring, maintained there.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>add<span class="w"> </span>scbix<span class="w">                 </span><span class="c1"># scDblFinder, SEACells, Hotspot and Wilcoxon markers</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>add<span class="w"> </span>scbix<span class="w">                 </span><span class="c1"># scDblFinder, SEACells, Hotspot, Wilcoxon markers and the readers</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[manifolds]'</span><span class="w">    </span><span class="c1"># UMAP and t-SNE</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[edge]'</span><span class="w">         </span><span class="c1"># NEBULA, edgeR, quasi-binomial; Python 3.11 or later</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[bonsai]'</span><span class="w">       </span><span class="c1"># Sanity and Bonsai</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[all]'</span><span class="w">          </span><span class="c1"># everything</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[knn]'</span><span class="w">          </span><span class="c1"># nearest-neighbour indices</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'scbix[all]'</span><span class="w">          </span><span class="c1"># everything</span>
 </code></pre></div>
 <p>Call a function without its extra and you get an <code>ImportError</code> naming it.
 edge-rs needs Python 3.11, so on 3.10 the <code>edge</code> extra installs nothing and
@@ -1126,9 +1167,10 @@ edge-rs needs Python 3.11, so on 3.10 the <code>edge</code> extra installs nothi
 <p>See the vignettes on <a href="vignettes/embeddings/">embeddings</a>,
 <a href="vignettes/scdblfinder/">doublet detection</a>,
 <a href="vignettes/seacells/">metacell construction</a>,
+<a href="vignettes/nebula/">NEBULA differential expression</a>,
 <a href="vignettes/hotspot/">Hotspot gene modules</a>,
 <a href="vignettes/wilcoxon_dge/">Wilcoxon marker genes</a> and
-<a href="vignettes/nebula/">NEBULA differential expression</a>, and the
+<a href="vignettes/knn/">nearest-neighbour benchmarks</a>, and the
 <a href="benchmarks/">benchmarks</a> of a Scanpy workflow with and without scbix. The other
 re-exported tools have theirs upstream:
 <a href="https://bixverse.github.io/edge-rs/vignettes/nebula_anndata/">NEBULA</a>,
