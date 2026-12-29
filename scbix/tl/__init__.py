@@ -28,6 +28,7 @@ from ._milo import (
     milo_group_nhoods,
     milo_nhoods,
 )
+from ._palantir import PalantirParams, palantir
 from ._seacells import SeacellsParams, seacells
 from ._wilcoxon import find_specific_markers, rank_genes_groups
 
@@ -37,6 +38,7 @@ __all__ = [
     "KnnParams",
     "MiloDeParams",
     "MiloGroupParams",
+    "PalantirParams",
     "ScdblfinderParams",
     "SeacellsParams",
     "bonsai",
@@ -53,6 +55,7 @@ __all__ = [
     "milo_group_nhoods",
     "milo_nhoods",
     "nebula",
+    "palantir",
     "rank_genes_groups",
     "sanity",
     "scdblfinder",

@@ -72,6 +72,28 @@ def seacells(
     seed: int,
 ) -> _SeacellsResult: ...
 
+class _PalantirResult(TypedDict):
+    pseudotime: NDArray[np.float32]
+    entropy: NDArray[np.float32]
+    branch_probs: NDArray[np.float32]
+    terminal_states: list[int]
+    waypoints: list[int]
+    start_cell: int
+    n_iter: int
+    converged: bool
+    eigen_converged: bool
+    eigen_residual: float
+    repair_edges: int
+    stranded_waypoints: int
+
+def palantir(
+    embedding: NDArray[np.float32],
+    early_cell: int,
+    terminal_states: list[int] | None,
+    params: dict[str, object],
+    seed: int,
+) -> _PalantirResult: ...
+
 class _WilcoxonResult(TypedDict):
     lfc: NDArray[np.float32]
     auroc: NDArray[np.float32]

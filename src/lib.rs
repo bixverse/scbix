@@ -11,6 +11,7 @@ mod hotspot;
 mod io;
 mod mann_whitney;
 mod milo;
+mod palantir;
 mod seacells;
 mod wilcoxon;
 
@@ -28,6 +29,7 @@ fn _scbix(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(io::read_mtx, m)?)?;
     m.add_function(wrap_pyfunction!(io::read_sparse_arrays, m)?)?;
     m.add_function(wrap_pyfunction!(seacells::seacells, m)?)?;
+    m.add_function(wrap_pyfunction!(palantir::palantir, m)?)?;
     m.add_function(wrap_pyfunction!(milo::milo_nhoods, m)?)?;
     m.add_function(wrap_pyfunction!(milo::milo_da, m)?)?;
     m.add_function(wrap_pyfunction!(milo::milo_group_nhoods, m)?)?;

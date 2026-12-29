@@ -138,6 +138,46 @@ Bixverse's greedy initialisation can fail for some embeddings and metacell
 targets. A failed fit raises PyO3's `PanicException` and writes no outputs. A smaller
 target may succeed.
 
+## Palantir
+
+`scbix.tl.palantir` runs Palantir
+([Setty et al., 2019](https://doi.org/10.1038/s41587-019-0068-4)) on a dense
+embedding in `adata.obsm` (`X_pca` by default), with the Rust implementation in
+`bixverse-sc`. Results go under the keys of the
+[palantir](https://github.com/dpeerlab/Palantir) package, so its
+`select_branch_cells`, `plot_branch_selection`, `plot_terminal_state_probs` and
+`plot_palantir_results` run on them. scbix does not depend on palantir: install
+it yourself if you want those. Gene trends and MAGIC imputation are not covered.
+
+| key | content |
+|---|---|
+| `obs["palantir_pseudotime"]` | pseudotime, scaled to 0 to 1 |
+| `obs["palantir_entropy"]` | entropy of the fate probabilities |
+| `obsm["palantir_fate_probabilities"]` | DataFrame, one column per terminal cell |
+| `uns["palantir_waypoints"]` | waypoint cell names |
+| `uns["palantir_start_cell"]` | start cell the run used |
+| `uns["palantir"]` | parameters and fit diagnostics |
+
+The function warns when the diffusion eigensolver did not converge. In
+`uns["palantir"]`, a non-zero `repair_edges` means the geodesic graph was
+disconnected (raise `geodesic_knn`), and `stranded_waypoints` counts waypoints
+that reach no terminal state.
+
+The defaults differ from palantir in four places:
+
+- `early_cell` is the start cell as given. palantir moves it to the nearest
+  diffusion-map boundary cell; `use_early_cell_as_start=False` does the same.
+- `n_dcs` does not count the trivial component, palantir's `n_components` does:
+  its 5 is `n_dcs=4`.
+- With `terminal_states=None`, finding none raises instead of returning an empty
+  result. Pass the states, raise `num_waypoints` or lower `n_dcs`.
+- Fate probabilities below `branch_prob_threshold` are zeroed without
+  renormalising, so rows can sum to less than one. Entropy is computed before.
+
+Memory is about 14.4 KB per cell at the default 1200 waypoints, so around 14 GB
+for a million cells. Lower `PalantirParams(num_waypoints=...)` to reduce it.
+See the [vignette](../vignettes/palantir_fates.ipynb) for a worked example.
+
 ## Hotspot
 
 Hotspot ([DeTomaso and Yosef, 2021](https://doi.org/10.1016/j.cels.2021.04.005)) scores genes for autocorrelation over the
