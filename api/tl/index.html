@@ -536,6 +536,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../vignettes/palantir_fates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Palantir pseudotime and cell fates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../vignettes/milo/" class="md-nav__link">
         
   
@@ -1041,6 +1069,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#palantir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Palantir
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#hotspot" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1171,6 +1210,34 @@
       
     </span>
   </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.PalantirParams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;PalantirParams
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label=" PalantirParams">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.PalantirParams.to_rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;to_rust
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -1306,6 +1373,17 @@
     <span class="md-ellipsis">
       
         <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;milo_nhoods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.palantir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;palantir
       
     </span>
   </a>
@@ -1702,6 +1780,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#palantir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Palantir
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#hotspot" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1832,6 +1921,34 @@
       
     </span>
   </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.PalantirParams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;PalantirParams
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label=" PalantirParams">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.PalantirParams.to_rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;to_rust
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -1967,6 +2084,17 @@
     <span class="md-ellipsis">
       
         <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;milo_nhoods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scbix.tl.palantir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;palantir
       
     </span>
   </a>
@@ -4457,6 +4585,67 @@ Python SEACells package is part of this repository.</p>
 <p>Bixverse's greedy initialisation can fail for some embeddings and metacell
 targets. A failed fit raises PyO3's <code>PanicException</code> and writes no outputs. A smaller
 target may succeed.</p>
+<h2 id="palantir">Palantir<a class="headerlink" href="#palantir" title="Permanent link">&para;</a></h2>
+<p><code>scbix.tl.palantir</code> runs Palantir
+(<a href="https://doi.org/10.1038/s41587-019-0068-4">Setty et al., 2019</a>) on a dense
+embedding in <code>adata.obsm</code> (<code>X_pca</code> by default), with the Rust implementation in
+<code>bixverse-sc</code>. Results go under the keys of the
+<a href="https://github.com/dpeerlab/Palantir">palantir</a> package, so its
+<code>select_branch_cells</code>, <code>plot_branch_selection</code>, <code>plot_terminal_state_probs</code> and
+<code>plot_palantir_results</code> run on them. scbix does not depend on palantir: install
+it yourself if you want those. Gene trends and MAGIC imputation are not covered.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>obs["palantir_pseudotime"]</code></td>
+<td>pseudotime, scaled to 0 to 1</td>
+</tr>
+<tr>
+<td><code>obs["palantir_entropy"]</code></td>
+<td>entropy of the fate probabilities</td>
+</tr>
+<tr>
+<td><code>obsm["palantir_fate_probabilities"]</code></td>
+<td>DataFrame, one column per terminal cell</td>
+</tr>
+<tr>
+<td><code>uns["palantir_waypoints"]</code></td>
+<td>waypoint cell names</td>
+</tr>
+<tr>
+<td><code>uns["palantir_start_cell"]</code></td>
+<td>start cell the run used</td>
+</tr>
+<tr>
+<td><code>uns["palantir"]</code></td>
+<td>parameters and fit diagnostics</td>
+</tr>
+</tbody>
+</table>
+<p>The function warns when the diffusion eigensolver did not converge. In
+<code>uns["palantir"]</code>, a non-zero <code>repair_edges</code> means the geodesic graph was
+disconnected (raise <code>geodesic_knn</code>), and <code>stranded_waypoints</code> counts waypoints
+that reach no terminal state.</p>
+<p>The defaults differ from palantir in four places:</p>
+<ul>
+<li><code>early_cell</code> is the start cell as given. palantir moves it to the nearest
+  diffusion-map boundary cell; <code>use_early_cell_as_start=False</code> does the same.</li>
+<li><code>n_dcs</code> does not count the trivial component, palantir's <code>n_components</code> does:
+  its 5 is <code>n_dcs=4</code>.</li>
+<li>With <code>terminal_states=None</code>, finding none raises instead of returning an empty
+  result. Pass the states, raise <code>num_waypoints</code> or lower <code>n_dcs</code>.</li>
+<li>Fate probabilities below <code>branch_prob_threshold</code> are zeroed without
+  renormalising, so rows can sum to less than one. Entropy is computed before.</li>
+</ul>
+<p>Memory is about 14.4 KB per cell at the default 1200 waypoints, so around 14 GB
+for a million cells. Lower <code>PalantirParams(num_waypoints=...)</code> to reduce it.
+See the <a href="../../vignettes/palantir_fates/">vignette</a> for a worked example.</p>
 <h2 id="hotspot">Hotspot<a class="headerlink" href="#hotspot" title="Permanent link">&para;</a></h2>
 <p>Hotspot (<a href="https://doi.org/10.1016/j.cels.2021.04.005">DeTomaso and Yosef, 2021</a>) scores genes for autocorrelation over the
 cell neighbour graph, correlates the informative ones pairwise and clusters
@@ -4657,7 +4846,7 @@ AnnData functions, imported on first access so their extras stay optional.</p>
 
 
 
-        <p>Nearest-neighbour settings, shared by scDblFinder and SEACells.</p>
+        <p>Nearest-neighbour settings, shared by scDblFinder, SEACells and Palantir.</p>
 <p>Field names and defaults match the kNN fields of the bixverse params.</p>
 
 
@@ -4679,7 +4868,7 @@ AnnData functions, imported on first access so their extras stay optional.</p>
             <td>
               <div class="doc-md-description">
                 <p>Number of neighbours. <code>None</code> takes the method's default: automatic
-(<code>0</code>) for scDblFinder, 25 for SEACells.</p>
+(<code>0</code>) for scDblFinder, 25 for SEACells, 15 for Palantir.</p>
               </div>
             </td>
           </tr>
@@ -5486,6 +5675,264 @@ neighbour distance. Only read when <code>weighted_graph</code> is <code>True</co
 
 
 
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="scbix.tl.PalantirParams" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">PalantirParams</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#scbix.tl.PalantirParams" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">PalantirParams</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">n_dcs</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">n_eigs</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">geodesic_knn</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">num_waypoints</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">1200</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">scale_components</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">use_early_cell_as_start</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">max_iterations</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">branch_prob_threshold</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">lanczos_basis_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">lanczos_max_restarts</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">64</span><span class="p">,</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">lanczos_tol</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1e-08</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">knn</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            KnnParams
+
+
+  
+      dataclass
+   (scbix.tl._params.KnnParams)" href="#scbix.tl.KnnParams">KnnParams</a></span> <span class="o">=</span> <span class="n"><a class="autorefs autorefs-internal" title="            KnnParams
+
+
+  
+      dataclass
+   (scbix.tl._params.KnnParams)" href="#scbix.tl.KnnParams">KnnParams</a></span><span class="p">(),</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Palantir parameters with bixverse defaults.</p>
+<p>Defaults match <code>bixverse.params.PalantirParams</code>. Configure the diffusion
+graph through <code>knn</code>; its <code>k=None</code> means 15 neighbours. Palantir builds a
+second graph on the multiscale space, sized by <code>geodesic_knn</code>.</p>
+
+
+<p><span class="doc-section-title">Attributes:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.n_dcs">n_dcs</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Diffusion components to compute, the trivial one excluded.
+palantir's <code>n_components</code> includes it, so its 5 is 4 here. Try a
+lower value if terminal states are not detected.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.n_eigs">n_eigs</span></code></td>
+            <td>
+                  <code><span title="int">int</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Eigenvectors to retain, the trivial one included, so <code>3</code>
+leaves two components. <code>None</code> picks the count from the largest
+eigengap.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.geodesic_knn">geodesic_knn</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Neighbours of the geodesic graph, self included.
+bixverse calls it <code>knn</code>.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.num_waypoints">num_waypoints</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Target waypoint count. Memory grows with the waypoints
+times the cells.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.scale_components">scale_components</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Min-max scale each multiscale component to [0, 1].</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.use_early_cell_as_start">use_early_cell_as_start</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Use <code>early_cell</code> as given. <code>False</code> moves it
+to the nearest diffusion-map boundary cell, palantir's default.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.max_iterations">max_iterations</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Iteration cap of the pseudotime refinement.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.branch_prob_threshold">branch_prob_threshold</span></code></td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Fate probabilities below this are zeroed
+without renormalising, so rows can sum to less than one.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.lanczos_basis_size">lanczos_basis_size</span></code></td>
+            <td>
+                  <code><span title="int">int</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Krylov basis size of the eigensolver. <code>None</code>
+derives it.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.lanczos_max_restarts">lanczos_max_restarts</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum eigensolver restarts.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.lanczos_tol">lanczos_tol</span></code></td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Relative residual tolerance of the eigensolver.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="scbix.tl.PalantirParams.knn">knn</span></code></td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            KnnParams
+
+
+  
+      dataclass
+   (scbix.tl._params.KnnParams)" href="#scbix.tl.KnnParams">KnnParams</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Nearest-neighbour settings of the diffusion graph.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="scbix.tl.PalantirParams.to_rust" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">to_rust</span>
+
+
+<a href="#scbix.tl.PalantirParams.to_rust" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">to_rust</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the flat parameter mapping accepted by the Rust engine.</p>
+
+
+    </div>
+
+</div>
 
 
 
@@ -8127,6 +8574,279 @@ to pass to <code>milo_de</code>. All neighbourhoods and their IDs are kept.</p>
 <code>uns[key_added]</code> with <code>index_cells</code>, <code>sample_counts</code> (neighbourhoods by
 samples), <code>samples</code>, <code>overlap</code>, <code>selected</code> and the run parameters.</p>
 
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="scbix.tl.palantir" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">palantir</span>
+
+
+<a href="#scbix.tl.palantir" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">palantir</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">adata</span><span class="p">:</span> <span class="n"><span title="anndata.AnnData">AnnData</span></span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">early_cell</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">terminal_states</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">palantir_params</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            PalantirParams
+
+
+  
+      dataclass
+   (scbix.tl._palantir.PalantirParams)" href="#scbix.tl.PalantirParams">PalantirParams</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">use_rep</span><span class="p">:</span> <span class="n"><span title="scbix._validate.RepRef">RepRef</span></span> <span class="o">=</span> <span class="s2">"X_pca"</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">seed</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">copy</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="anndata.AnnData">AnnData</span></span> <span class="o">|</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Fit Palantir pseudotime and fate probabilities on an embedding.</p>
+<p>Results go under the keys of the palantir package, so its own functions
+(<code>select_branch_cells</code>, <code>plot_palantir_results</code>, ...) run on them. The
+embedding is borrowed when it is already C-contiguous float32: do not
+mutate it during the call.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>adata</code>
+            </td>
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>AnnData containing a dense embedding.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>early_cell</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>obs_names</code> entry of the early cell.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>terminal_states</code>
+            </td>
+            <td>
+                  <code><span title="list">list</span>[<span title="str">str</span>] | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>obs_names</code> of the terminal cells. <code>None</code> detects them.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>palantir_params</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            PalantirParams
+
+
+  
+      dataclass
+   (scbix.tl._palantir.PalantirParams)" href="#scbix.tl.PalantirParams">PalantirParams</a> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Trajectory and neighbour settings. <code>None</code> uses the
+defaults.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>use_rep</code>
+            </td>
+            <td>
+                  <code><span title="scbix._validate.RepRef">RepRef</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Embedding name or an AnnData <code>A.obsm[...]</code> accessor.</p>
+              </div>
+            </td>
+            <td>
+                  <code>&#39;X_pca&#39;</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>seed</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seed for the neighbour search, eigensolver and waypoint sampler.</p>
+              </div>
+            </td>
+            <td>
+                  <code>42</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>copy</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Return an annotated copy.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The annotated copy when requested, otherwise None. Writes</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>obs["palantir_pseudotime"]</code>, <code>obs["palantir_entropy"]</code>,</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>obsm["palantir_fate_probabilities"]</code> (a DataFrame with one column per</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>terminal cell), <code>uns["palantir_waypoints"]</code>,</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>uns["palantir_start_cell"]</code>, and the parameters and fit diagnostics to</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="anndata.AnnData">AnnData</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>uns["palantir"]</code>. Existing outputs are replaced.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If the embedding, cell names or settings are invalid, or no
+terminal state is detected.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="references" open>
+  <summary>References</summary>
+  <p>Setty et al., Nat. Biotechnol., 2019, doi:10.1038/s41587-019-0068-4.</p>
+</details>
 
     </div>
 
